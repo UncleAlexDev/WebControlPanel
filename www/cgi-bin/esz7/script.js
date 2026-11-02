@@ -10,9 +10,9 @@ function switchView(viewName)
     document.querySelectorAll('.page-view').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.sidebar a').forEach(el => el.classList.remove('active'));
 
-    const witsMenu = document.getElementById('menu_wits');
-    if (witsMenu) {
-        witsMenu.style.display = 'block';
+    const witsCfgMenu = document.getElementById('menu_witscfg');
+    if (witsCfgMenu) {
+        witsCfgMenu.style.display = 'block';
     }
 
     let el = document.getElementById('view_' + viewName);
@@ -37,21 +37,18 @@ function switchView(viewName)
     if (viewName === 'status') {
         loadStatus();
         refreshStatusInterval = setInterval(loadStatus, 5000);
-    } else if (viewName === 'config') {
+    } else if (viewName === 'atlascfg') {
         toggleConfigMode('edit');
     } else if (viewName === 'adccfg') {
         loadADCConfig();
-    } else if (viewName === 'wits') {
+    } else if (viewName === 'witscfg') {
         loadWitsConfig();
-    } else if (viewName === 'setup') {
-        const viewMode = document.getElementById('setup_view_mode');
-        const editMode = document.getElementById('setup_edit_mode');
-        const btnEdit = document.getElementById('btn_setup_edit');
-        if (viewMode) viewMode.style.display = 'block';
-        if (editMode) editMode.style.display = 'none';
-        if (btnEdit) btnEdit.style.display = 'inline-block';
-        loadSystemSetup();
-        refreshSystemStatusInterval = setInterval(loadSystemSetup, 10000);
+    } else if (viewName === 'network') {
+        loadNetworkConfig();
+    } else if (viewName === 'services') {
+        loadSystemServices();
+    } else if (viewName === 'misc') {
+        loadMiscConfig();
     } else if (viewName === 'telemetry') {
         loadTelemetry();
         refreshTelemetryInterval = setInterval(loadTelemetry, 1000);
@@ -60,6 +57,8 @@ function switchView(viewName)
         refreshProtocolInterval = setInterval(loadProtocol, 10000);
     } else if (viewName === 'updates') {
         loadVersions();
+    } else if (viewName === 'rebot') {
+        ;
     } else {
         console.info('505: unregistered view name: ' + viewName);
     }
@@ -68,7 +67,7 @@ function switchView(viewName)
 function toggleConfigMode(mode)
 {
       if (mode === 'edit') {
-          document.getElementById('sub_config_show').style.display = 'none';
+          document.getElementById('sub_atlascfg_show').style.display = 'none';
 
           if (currentMode === 'ATLAS') {
               document.getElementById('configFormAtlas').style.display = 'block';
@@ -78,11 +77,11 @@ function toggleConfigMode(mode)
               document.getElementById('configFormAtlas').style.display = 'none';
           }
 
-          document.getElementById('sub_config_edit').style.display = 'block';
+          document.getElementById('sub_atlascfg_edit').style.display = 'block';
           loadAndParseConfigToInputs();
       } else {
-          document.getElementById('sub_config_edit').style.display = 'none';
-          document.getElementById('sub_config_show').style.display = 'block';
+          document.getElementById('sub_atlascfg_edit').style.display = 'none';
+          document.getElementById('sub_atlascfg_show').style.display = 'block';
           loadConfigFiles();
       }
 }
@@ -104,20 +103,21 @@ function triggerAction(actionUrl) {
               el.innerText = 'Запуск...';
           } else if (actionUrl === 'api_action_stop') {
               el.innerText = 'Остановка...';
+          } else if (actionUrl === 'api_action_reboot') {
+              el.innerText = 'Перезагрузка...';
           } else {
               el.innerText = 'WAIT';
           }
           const el2 = document.getElementById('lbl_status2');
           if (el2) {
             el2.innerText = el.innerText;
-            el2.style.backgroundColor = el.style.backgroundColor;
-            el2.style.color = el.style.color;
-            el2.style.borderColor = el.style.borderColor;
           }
       }
+
+      document.getElementById('lbl_error2').style.display = 'none';
  
       if (actionUrl !== 'api_action_reboot') {
-          message("Действие выполняется...", 3000);
+          message("Действие выполняется...", "info", 3000);
       }
 
       fetch('?' + actionUrl)
@@ -126,7 +126,7 @@ function triggerAction(actionUrl) {
               const status = result.trim();
               if (status === 'REBOOTING') {
                   style="background: #fff3cd; color: #856404; border: 1px solid #ffeeba;"
-                  message("Система уходит в перезагрузку\n\nСтраница обновится автоматически\nчерез 25 секунд", "info", 25000, style);
+                  message("Система уходит в перезагрузку\n\nСтраница обновится автоматически\nчерез 30 секунд", "info", 35000, style);
                   setTimeout(() => window.location.reload(), 25000);
               } else if (status === 'ERR_500') {
                   message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
@@ -135,7 +135,7 @@ function triggerAction(actionUrl) {
               }
           })
          .catch(err => {
-             msg = "Ошибка: нет ответа";
+             msg = "Нет ответа...";
              console.error("AJAX: " + msg + ": ", err);
              message(msg + "\n[" + err.message + "]", "error", 15000);
          })
@@ -160,7 +160,7 @@ function loadStatus()
             document.getElementById('lbl_system').innerHTML = data.system + '<br>' + data.osname;
             document.getElementById('lbl_fmwver').innerHTML = data.fmwver;
             document.getElementById('lbl_tasks').innerHTML  = data.tasks || "Нет активных процессов";
-            document.getElementById('lbl_cfg_name').innerText = data.cfgname;
+            document.getElementById('lbl_cfg_name').innerText = data.cfgname || '---';
             document.getElementById('lbl_systemip').innerText = 'IP: ' + data.ipadr;
 
             const btnStartRestart = document.getElementById('btn_start_restart');
@@ -183,6 +183,7 @@ function loadStatus()
                 btnStartRestart.style.backgroundColor = '#007bff'; /* стандартный синий цвет */
                 btnStartRestart.style.borderColor = '#0069d9';
             }
+
             const el2 = document.getElementById('lbl_status2');
             if (el2) {
                 el2.innerText = el.innerText;
@@ -190,9 +191,33 @@ function loadStatus()
                 el2.style.color = el.style.color;
                 el2.style.borderColor = el.style.borderColor;
             }
+
+            send_error = false;
+            for (let i = 1; i <= 3; i++) {
+                const raw = data['sendstatus' + i] ? data['sendstatus' + i].replace(/[\r\n]+/g, '') : '';
+                if (!raw) {
+                    continue;
+                }
+                const arr = raw.split(';');
+                const ip_addr = arr[0].trim() || '';
+                if (!ip_addr) {
+                    continue;
+                }
+                const port1 = arr[1] ? arr[1].trim() : '';
+                if (port1) {
+                    send_error = arr[2].trim() ? true : false;
+                    if (send_error) break;
+                }
+                const port2 = arr[3] ? arr[3].trim() : '';
+                if (port2) {
+                    send_error = arr[4].trim() ? true : false;
+                    if (send_error) break;
+                }
+            }
+            document.getElementById('lbl_error2').style.display = send_error ? 'block' : 'none';
       })
       .catch(err => {
-          msg = "Ошибка: нет ответа";
+          msg = "Нет ответа...";
           console.error("AJAX: " + msg + ": ", err);
           message(msg + "\n[" + err.message + "]", "error", 15000);
       })
@@ -236,10 +261,8 @@ function loadVersions()
         });
 }
 
-// Загрузка текущих данных системных настроек
-function loadSystemSetup()
-{
-    fetch('?api_get_setup')
+function loadNetworkConfig() {
+    fetch('?api_get_network')
         .then(response => {
             if (!response.ok) {
                 throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
@@ -247,20 +270,226 @@ function loadSystemSetup()
             return response.json();
         })
         .then(data => {
-            document.getElementById('lbl_setup_ip').innerText   = data.ip   || '—';
-            document.getElementById('lbl_setup_gw').innerText   = data.gw   || '—';
-            document.getElementById('lbl_setup_mac').innerText  = data.mac  || '—';
-            document.getElementById('lbl_setup_ssh').innerText  = data.ssh  || '—';
-            document.getElementById('lbl_setup_ftp').innerText  = data.ftp  || '—';
-            document.getElementById('lbl_setup_http').innerText = data.http || '—';
-            document.getElementById('lbl_setup_lang').innerText = data.lang || '—';
-            document.getElementById('lbl_setup_sno').innerText  = data.sno  || '—';
+            const MAC_PREFIX = "00:0a:35:"; // Xilinx
+            let mac = (data.mac || "").toLowerCase().trim();
+            if (mac.startsWith(MAC_PREFIX)) {
+                document.getElementById('input_net_mac').value = mac.slice(MAC_PREFIX.length);
+            } else {
+                message("Некорректный MAC-адрес устройства\nРазрешены только устройства Xilinx (префикс 00:0a:35)\n", "error", 10000);
+                document.getElementById('input_net_mac').value = "";
+            }
+    
+            document.getElementById('input_net_ip').value = data.ip || "";
+            document.getElementById('input_net_mask').value = data.msk || "";
+            document.getElementById('input_net_gateway').value = data.gw || "";
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
+}
+
+function saveNetworkConfig(event)
+{
+    event.preventDefault(); /* Мгновенно предотвращает стандартную отправку */
+
+    const form = document.getElementById('configFormNetwork');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const cancelBtn = document.getElementById('btn_network_cancel');
+
+    const mac_field = document.getElementById('input_net_mac').value.trim();
+    if (mac_field.length < 8) {
+        message("MAC-адрес не заполнен полностью", "error", 5000);
+        return;
+    }
+    const mac = "00:0a:35:" + mac_field;
+    document.getElementById('input_net_mac_full').value = mac;
+
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+    if (cancelBtn) cancelBtn.disabled = true;
+
+    const formData = new URLSearchParams(new FormData(form));
+
+    fetch('?api_save_network', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        const status = result.trim();
+        if (status === 'SUCCESS') {
+            message("Системные настройки обновлены", "info");
+        } else if (status === 'ERR_500') {
+            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
+        } else {
+            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
+        }
+    })
+    .catch(err => {
+        msg = "Нет ответа...";
+        console.error("AJAX: " + msg + ": ", err);
+        message(msg + "\n[" + err.message + "]", "error", 15000);
+    })
+    .finally(() => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Сохранить изменения";
+            submitBtn.style.opacity = "1";
+            submitBtn.style.width = '';
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
+    });
+}
+
+function loadSystemServices()
+{
+    fetch('?api_get_services')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('input_ssh').value  = data.ssh  || '—';
+            document.getElementById('input_ftp').value  = data.ftp  || '—';
+            document.getElementById('input_http').value = data.http || '—';
+        })
+        .catch(err => {
+            msg = "Нет ответа...";
+            console.error("AJAX: " + msg + ": ", err);
+            message(msg + "\n[" + err.message + "]", "error", 15000);
+        })
+}
+
+function saveSystemServices(event)
+{
+    event.preventDefault();
+
+    const form = document.getElementById('sysServicesForm');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const cancelBtn = document.getElementById('btn_services_cancel');
+
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+    if (cancelBtn) cancelBtn.disabled = true;
+
+    const formData = new URLSearchParams(new FormData(form));
+
+    fetch('?api_save_services', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        const status = result.trim();
+        if (status === 'SUCCESS') {
+            message("Системные настройки обновлены", "info");
+        } else if (status === 'ERR_500') {
+            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
+        } else {
+            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
+        }
+    })
+    .catch(err => {
+        msg = "Нет ответа...";
+        console.error("AJAX: " + msg + ": ", err);
+        message(msg + "\n[" + err.message + "]", "error", 15000);
+    })
+    .finally(() => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Сохранить изменения";
+            submitBtn.style.opacity = "1";
+            submitBtn.style.width = '';
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
+    });
+}
+
+function loadMiscConfig()
+{
+    fetch('?api_get_misc_config')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('input_serno').value = data.serno || '—';
+            document.getElementById('input_lang').value  = data.lang  || '—';
+        })
+        .catch(err => {
+            msg = "Нет ответа...";
+            console.error("AJAX: " + msg + ": ", err);
+            message(msg + "\n[" + err.message + "]", "error", 15000);
+        })
+}
+
+function saveMiscConfig(event)
+{
+    event.preventDefault();
+
+    const form = document.getElementById('sysMiscForm');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const cancelBtn = document.getElementById('btn_misc_cancel');
+
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+    if (cancelBtn) cancelBtn.disabled = true;
+
+    const formData = new URLSearchParams(new FormData(form));
+
+    fetch('?api_save_misc_config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        const status = result.trim();
+        if (status === 'SUCCESS') {
+            message("Системные настройки обновлены", "info");
+        } else if (status === 'ERR_500') {
+            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
+        } else {
+            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
+        }
+    })
+    .catch(err => {
+        msg = "Нет ответа...";
+        console.error("AJAX: " + msg + ": ", err);
+        message(msg + "\n[" + err.message + "]", "error", 15000);
+    })
+    .finally(() => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Сохранить изменения";
+            submitBtn.style.opacity = "1";
+            submitBtn.style.width = '';
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
+    });
 }
 
 function loadConfigFiles()
@@ -271,7 +500,7 @@ function loadConfigFiles()
             document.getElementById('file_config').innerText = data || '';
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
@@ -342,8 +571,7 @@ function loadTelemetry()
             // console.log(JSON.stringify(data));
 
             for (let i = 1; i <= 3; i++) {
-                // Безопасно очищаем входящую строку от системных переносов строк (\r, \n), если они там есть
-                const raw = data['send' + i] ? data['send' + i].replace(/[\r\n]+/g, '') : '';
+                const raw = data['sendstatus' + i] ? data['sendstatus' + i].replace(/[\r\n]+/g, '') : '';
 
                 if (raw) {
                     const arr = raw.split(';');
@@ -406,7 +634,7 @@ function loadTelemetry()
             document.getElementById('fld_witserr' ).innerHTML = "-";
             document.getElementById('fld_dptdelay').innerHTML = "-";
             document.getElementById('fld_swapch12').innerHTML = "-";
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
@@ -426,7 +654,7 @@ function loadProtocol()
             document.getElementById('log_file_content').innerText = data.content;
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
@@ -460,7 +688,7 @@ function loadAndParseConfigToInputs()
             });
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
@@ -507,7 +735,7 @@ function saveConfig(event)
       }
     })
     .catch(err => {
-        msg = "Ошибка: нет ответа";
+        msg = "Нет ответа...";
         console.error("AJAX: " + msg + ": ", err);
         message(msg + "\n[" + err.message + "]", "error", 15000);
     })
@@ -535,7 +763,7 @@ function loadADCConfig()
             document.getElementById('adc_scale').innerText = data.scale || '—';
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
@@ -581,7 +809,7 @@ function saveADCConfig(event)
       }
     })
     .catch(err => {
-        msg = "Ошибка: нет ответа";
+        msg = "Нет ответа...";
         console.error("AJAX: " + msg + ": ", err);
         message(msg + "\n[" + err.message + "]", "error", 15000);
     })
@@ -632,12 +860,11 @@ function loadWitsConfig()
             });
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             message(msg + "\n[" + err.message + "]", "error", 15000);
         })
 }
-
 
 function saveWitsConfig(event)
 {
@@ -679,7 +906,7 @@ function saveWitsConfig(event)
       }
     })
     .catch(err => {
-        msg = "Ошибка: нет ответа";
+        msg = "Нет ответа...";
         console.error("AJAX: " + msg + ": ", err);
         message(msg + "\n[" + err.message + "]", "error", 15000);
     })
@@ -690,87 +917,6 @@ function saveWitsConfig(event)
         submitBtn.style.opacity = "1";
         submitBtn.style.width = '';
       }
-    });
-}
-
-
-// Переключение режимов Просмотр / Редактирование
-async function toggleSetupMode(mode)
-{
-    if (mode === 'edit') {
-        document.getElementById('setup_view_mode').style.display = 'none';
-        document.getElementById('setup_edit_mode').style.display = 'block';
-        document.getElementById('btn_setup_edit').style.display = 'none';
-        document.getElementById('btn_setup_cancel').style.display = 'inline-block';
-
-        document.getElementById('input_setup_ip').value = document.getElementById('lbl_setup_ip').innerText;
-        document.getElementById('input_setup_gw').value = document.getElementById('lbl_setup_gw').innerText === '—' ? '' : document.getElementById('lbl_setup_gw').innerText;
-        document.getElementById('input_setup_mac').value = document.getElementById('lbl_setup_mac').innerText;
-        document.getElementById('input_setup_ssh').value = document.getElementById('lbl_setup_ssh').innerText;
-        document.getElementById('input_setup_ftp').value = document.getElementById('lbl_setup_ftp').innerText;
-        document.getElementById('input_setup_http').value = document.getElementById('lbl_setup_http').innerText;
-        document.getElementById('input_setup_lang').value = document.getElementById('lbl_setup_lang').innerText;
-        document.getElementById('input_setup_sno').value = document.getElementById('lbl_setup_sno').innerText;
-    } else {
-        document.getElementById('setup_edit_mode').style.display = 'none';
-        document.getElementById('setup_view_mode').style.display = 'block';
-        document.getElementById('btn_setup_cancel').style.display = 'none';
-        document.getElementById('btn_setup_edit').style.display = 'inline-block';
-        loadSystemSetup();
-    }
-}
-
-
-// Отправка измененных данных на сервер
-function saveSystemSetup(event)
-{
-    event.preventDefault(); /* Мгновенно предотвращает стандартную отправку */
-
-    const form = document.getElementById('sysSetupForm');
-    const submitBtn = form.querySelector('button[type="submit"]');
-    const cancelBtn = document.getElementById('btn_setup_cancel');
-
-    if (submitBtn) {
-        const currentWidth = submitBtn.getBoundingClientRect().width;
-        submitBtn.style.width = currentWidth + 'px';
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
-        submitBtn.style.opacity = "0.74";
-    }
-    if (cancelBtn) cancelBtn.disabled = true;
-
-    const formData = new URLSearchParams(new FormData(form));
-
-    fetch('?api_save_setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData.toString()
-    })
-    .then(response => response.text())
-    .then(result => {
-        const status = result.trim();
-        if (status === 'SUCCESS') {
-            message("Системные настройки обновлены", "info");
-            toggleSetupMode('view');
-        } else if (status === 'ERR_500') {
-            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-        } else {
-            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
-        }
-    })
-    .catch(err => {
-        msg = "Ошибка: нет ответа";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
-    })
-    .finally(() => {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = "Сохранить изменения";
-            submitBtn.style.opacity = "1";
-            submitBtn.style.width = '';
-        }
-        if (cancelBtn) cancelBtn.disabled = false;
     });
 }
 
@@ -799,7 +945,7 @@ function syncTime(button)
           }
       })
       .catch(err => {
-          msg = "Ошибка: нет ответа";
+          msg = "Нет ответа...";
           console.error("AJAX: " + msg + ": ", err);
           message(msg + "\n[" + err.message + "]", "error", 15000);
       })
@@ -982,7 +1128,7 @@ async function uploadFile(input)
             }
         })
         .catch(err => {
-            msg = "Ошибка: нет ответа";
+            msg = "Нет ответа...";
             console.error("AJAX: " + msg + ": ", err);
             if (err.name === 'TypeError' && err.message.includes('fetch')) {
                 message(msg + "\n500 Internal Server Error (TypeError)", "error", 15000);
@@ -1041,30 +1187,30 @@ function message(text, type = 'info', timeout = 5000, style = '')
         clearTimeout(parseInt(oldTimerId, 10));
     }
 
-    const msg = document.createElement('div');
-    msg.className = `custom-message ${type}`;
+    const el = document.createElement('div');
+    el.className = `custom-message ${type}`;
 
     let htmlText = text.replace(/\r?\n/g, '<br>');
-    msg.innerHTML = `
+    el.innerHTML = `
         <span class="custom-message-text">${htmlText}</span>
         <span class="custom-message-close" onclick="this.parentElement.remove();">&times;</span>
     `;
 
     if (style !== '') {
-       msg.style.cssText += "; " + style;
+       el.style.cssText += "; " + style;
     }
 
-    container.appendChild(msg);
+    container.appendChild(el);
 
     setTimeout(() => {
-        if (msg.parentNode) msg.classList.add('show');
+        if (el.parentNode) el.classList.add('show');
     }, 10);
 
     const newTimerId = setTimeout(() => {
-        if (msg.parentNode) {
-            msg.classList.remove('show');
-            msg.addEventListener('transitionend', () => {
-                msg.remove();
+        if (el.parentNode) {
+            el.classList.remove('show');
+            el.addEventListener('transitionend', () => {
+                el.remove();
             });
         }
     }, timeout);

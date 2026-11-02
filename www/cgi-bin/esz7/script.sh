@@ -1,6 +1,7 @@
 #!/bin/sh
 
 BINDIR="/root/bin"
+TMPDIR="/tmp"
 
 WWWDIR=$(readlink /var/www)
 [ -z "$WWWDIR" ] && WWWDIR="/var/www"
@@ -10,7 +11,7 @@ MODE_TITLE="ББИ II"
 CFGNAME="atlas.cfg"
 WITSCFGNAME="wits.cfg"
 STATUSFNAME="esz7.sts"
-TELEMETRYFNAME="stat.txt"
+TELEMETRYFNAME="telemetry.txt"
 APPLOGFNAME="esz7.log"
 
 if [ -f ${BINDIR}/.APS ]; then
@@ -22,7 +23,7 @@ fi
 CFGFILE="${BINDIR}/${CFGNAME}"
 WITSCFGFILE="${BINDIR}/${WITSCFGNAME}"
 STATUSFILE="${BINDIR}/${STATUSFNAME}"
-TELEMETRYFILE="${BINDIR}/${TELEMETRYFNAME}"
+TELEMETRYFILE="${TMPDIR}/${TELEMETRYFNAME}"
 APPLOGFILE="/var/log/${APPLOGFNAME}"
 WCPVERFILE="${WWWDIR}/cgi-bin/esz7/VERSION"
 
@@ -142,21 +143,10 @@ get_versions()
 api_get_status()
 {
     get_system_time
-    local TIME="$DATE<br>[$TIMEZONE]"
     get_versions
+    get_telemetry_2
 
-    #local SERIAL=$(cat /etc/serialno 2>/dev/null || echo "N/A")
-    #local SYSTEM=$(cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d"=" -f 2 | sed s/\"//g || echo "Unknown")
-    #local OSNAME=$(uname -a | sed 's/PREEMPT/PREEMPT<br>/')
-    #local FW_NAME=$(cat /sys/firmware/devicetree/base/amba/esz7@43c00000/name 2>/dev/null | tr -d '\n\r"')
-    #local FW_VER=$(cat /sys/firmware/devicetree/base/amba/esz7@43c00000/version 2>/dev/null | tr -d '\n\r"')
-    #local MOD_VER=$(cat /sys/devices/soc0/amba/43c00000.esz7/version 2>/dev/null | grep Module)
-    #local ROOTFS_VER=$(head -n 1 /etc/rootfs.issue)
-    #local FMWVER="DeviceTree: ${FW_VER} ${FW_VER}<br>Linux ${MOD_VER}<br>Rootfs: ${ROOTFS_VER}"
-    #local IPADR=$(ip addr show 2>/dev/null | awk '/inet / {print$2}' | cut -d '/' -f 1 | head -n 1)
-    #local STR=$(${BINDIR}/esz7 --version 2>/dev/null)
-    #local APPVER=$(echo "$STR" | cut -d'[' -f 1 | tr -d '\n')
-    #[ -z "$APPVER" ] && APPVER="[no firmware]"
+    local TIME="$DATE<br>[$TIMEZONE]"
 
     IPADR=$(ip addr show 2>/dev/null | awk '/inet / {print$2}' | cut -d '/' -f 1 | head -n 1)
 
@@ -179,27 +169,26 @@ api_get_status()
     echo "  \"status\":  \"${STATUS}\","
     echo "  \"ipadr\":   \"${IPADR}\", "
     echo "  \"serial\":  \"${V_SERIAL}\","
+    echo "  \"cfgname\": \"${CFGNAME}\","
     echo "  \"appver\":  \"${V_APP1VER}\","
     echo "  \"system\":  \"${V_SYSTEM}\","
     echo "  \"osname\":  \"${V_OSNAME}\","
     echo "  \"fmwver\":  \"${V_FMWVER}\","
     echo "  \"tasks\":   \"${TASKS}\", "
-    echo "  \"cfgname\": \"${CFGNAME}\""
+    echo "  \"sendstatus1\": \"${SENDSTATUS1}\","
+    echo "  \"sendstatus2\": \"${SENDSTATUS2}\","
+    echo "  \"sendstatus3\": \"${SENDSTATUS3}\""
     echo "}"
 }
 
-api_get_setup()
+api_get_network()
 {
     # читается вывод /bin/setup/ и формируется JSON-строка
     STR=$(setup)
-    IP=$(echo   "$STR" | grep "ip:"    | awk '{print $2}')
-    GW=$(echo   "$STR" | grep "gw:"    | awk '{print $2}')
-    MAC=$(echo  "$STR" | grep "mac:"   | awk '{print $2}')
-    SSH=$(echo  "$STR" | grep "ssh:"   | awk '{print $2}')
-    FTP=$(echo  "$STR" | grep "ftp:"   | awk '{print $2}')
-    HTTP=$(echo "$STR" | grep "http:"  | awk '{print $2}')
-    LANG=$(echo "$STR" | grep "lang:"  | awk '{print $2}')
-    SNO=$(echo  "$STR" | grep "serial:"| awk '{print $2}')
+    IP=$(echo   "$STR" | grep "ip:"      | awk '{print $2}')
+    MSK=$(echo  "$STR" | grep "netmask:" | awk '{print $2}')
+    GW=$(echo   "$STR" | grep "gateway:" | awk '{print $2}')
+    MAC=$(echo  "$STR" | grep "mac:"     | awk '{print $2}')
 
     echo "Content-type: application/json"
     echo "Cache-Control: no-cache"
@@ -207,14 +196,98 @@ api_get_setup()
     echo ""
     echo "{"
     echo "  \"ip\":   \"$IP\",  "
-    echo "  \"mac\":  \"$MAC\", "
+    echo "  \"msk\":  \"$MSK\", "
     echo "  \"gw\":   \"$GW\",  "
+    echo "  \"mac\":  \"$MAC\""
+    echo "}"
+}
+
+api_save_network()
+{
+    read -n "${CONTENT_LENGTH}" POST_DATA
+
+    # Декодирование параметров (простая замена %XX символов, если требуется)
+    # и получение переменные ip, gw, mac, ssh, ftp, http, lang, sno
+    NEW_IP=$(echo   "$POST_DATA" | grep -oE 'net_ip=[^&]+'   | cut -d= -f2)
+    NEW_MSK=$(echo  "$POST_DATA" | grep -oE 'net_mask=[^&]+' | cut -d= -f2)
+    NEW_GW=$(echo   "$POST_DATA" | grep -oE 'net_gw=[^&]+'   | cut -d= -f2)
+    NEW_MAC=$(echo  "$POST_DATA" | grep -oE 'net_mac=[^&]+'  | cut -d= -f2 | sed 's/%3A/:/g') # замена url-encoded двоеточий
+
+    setup --ip "$NEW_IP" --msk "$NEW_MSK" --gw "$NEW_GW" --mac  "$NEW_MAC" >/dev/null 2>&1
+
+    echo "Content-Type: text/plain"
+    echo ""
+    echo "SUCCESS"
+}
+
+api_get_services()
+{
+    # читается вывод /bin/setup/ и формируется JSON-строка
+    STR=$(setup)
+    SSH=$(echo  "$STR" | grep "ssh:"   | awk '{print $2}')
+    FTP=$(echo  "$STR" | grep "ftp:"   | awk '{print $2}')
+    HTTP=$(echo "$STR" | grep "http:"  | awk '{print $2}')
+
+    echo "Content-type: application/json"
+    echo "Cache-Control: no-cache"
+    echo ""
+    echo ""
+    echo "{"
     echo "  \"ssh\":  \"$SSH\", "
     echo "  \"ftp\":  \"$FTP\", "
-    echo "  \"http\": \"$HTTP\","
-    echo "  \"lang\": \"$LANG\","
-    echo "  \"sno\":  \"$SNO\"  "
+    echo "  \"http\": \"$HTTP\""
     echo "}"
+}
+
+api_save_services()
+{
+    read -n "${CONTENT_LENGTH}" POST_DATA
+
+    # Декодирование параметров (простая замена %XX символов, если требуется)
+    # и получение переменные ip, gw, mac, ssh, ftp, http, lang, sno
+    NEW_SSH=$(echo  "$POST_DATA" | grep -oE 'ssh=[^&]+'  | cut -d= -f2)
+    NEW_FTP=$(echo  "$POST_DATA" | grep -oE 'ftp=[^&]+'  | cut -d= -f2)
+    NEW_HTTP=$(echo "$POST_DATA" | grep -oE 'http=[^&]+' | cut -d= -f2)
+
+    setup --ssh  "$NEW_SSH" --ftp  "$NEW_FTP" --http "$NEW_HTTP" >/dev/null 2>&1
+
+    #echo "Content-Type: text/plain; charset=UTF-8"
+    echo "Content-Type: text/plain"
+    echo ""
+    echo "SUCCESS"
+}
+
+api_get_misc_config()
+{
+    # читается вывод /bin/setup/ и формируется JSON-строка
+    STR=$(setup)
+    LANG=$(echo  "$STR" | grep "lang:"   | awk '{print $2}')
+    SERNO=$(echo "$STR" | grep "serial:" | awk '{print $2}')
+
+    echo "Content-type: application/json"
+    echo "Cache-Control: no-cache"
+    echo ""
+    echo ""
+    echo "{"
+    echo "  \"lang\":  \"$LANG\", "
+    echo "  \"serno\": \"$SERNO\""
+    echo "}"
+}
+
+api_save_misc_config()
+{
+    read -n "${CONTENT_LENGTH}" POST_DATA
+
+    # Декодирование параметров (простая замена %XX символов, если требуется)
+    # и получение переменные ip, gw, mac, ssh, ftp, http, lang, sno
+    NEW_LANG=$(echo  "$POST_DATA" | grep -oE 'lang=[^&]+'  | cut -d= -f2)
+    NEW_SERNO=$(echo "$POST_DATA" | grep -oE 'serno=[^&]+' | cut -d= -f2)
+
+    setup -- lang "$NEW_LANG" --sno "$NEW_SERNO" >/dev/null 2>&1
+
+    echo "Content-Type: text/plain"
+    echo ""
+    echo "SUCCESS"
 }
 
 api_get_versions()
@@ -253,9 +326,9 @@ api_get_telemetry()
                 ch3avrg:) CH3AVRG="$3"; CH3AVRGV="$4" ;;
                 ch4avrg:) CH4AVRG="$3"; CH4AVRGV="$4" ;;
 
-                sendto1:) SEND1="$2 $3 $4 $5 $6 $7" ;;
-                sendto2:) SEND2="$2 $3 $4 $5 $6 $7" ;;
-                sendto3:) SEND3="$2 $3 $4 $5 $6 $7" ;;
+                sendto1:) SENDSTATUS1="$2 $3 $4 $5 $6 $7" ;;
+                sendto2:) SENDSTATUS2="$2 $3 $4 $5 $6 $7" ;;
+                sendto3:) SENDSTATUS3="$2 $3 $4 $5 $6 $7" ;;
             esac
         done < "${TELEMETRYFILE}"
     fi
@@ -277,40 +350,55 @@ api_get_telemetry()
     echo ""
     echo ""
     echo "{"
-    echo "  \"uptime\":   \"${APP_UPTIME}\","
-    echo "  \"enc1\":     \"${ENC1}\","
-    echo "  \"enc2\":     \"${ENC2}\","
+    echo "  \"uptime\":    \"${APP_UPTIME}\","
+    echo "  \"enc1\":      \"${ENC1}\","
+    echo "  \"enc2\":      \"${ENC2}\","
 
-    echo "  \"ch1avrg\":  \"${CH1AVRG}\","
-    echo "  \"ch2avrg\":  \"${CH2AVRG}\","
-    echo "  \"ch3avrg\":  \"${CH3AVRG}\","
-    echo "  \"ch4avrg\":  \"${CH4AVRG}\","
+    echo "  \"ch1avrg\":   \"${CH1AVRG}\","
+    echo "  \"ch2avrg\":   \"${CH2AVRG}\","
+    echo "  \"ch3avrg\":   \"${CH3AVRG}\","
+    echo "  \"ch4avrg\":   \"${CH4AVRG}\","
 
     echo "  \"ch1avrgv\":  \"${CH1AVRGV}\","
     echo "  \"ch2avrgv\":  \"${CH2AVRGV}\","
     echo "  \"ch3avrgv\":  \"${CH3AVRGV}\","
     echo "  \"ch4avrgv\":  \"${CH4AVRGV}\","
 
-    echo "  \"send1\":     \"${SEND1}\","
-    echo "  \"send2\":     \"${SEND2}\","
-    echo "  \"send3\":     \"${SEND3}\","
+    echo "  \"sendstatus1\": \"${SENDSTATUS1}\","
+    echo "  \"sendstatus2\": \"${SENDSTATUS2}\","
+    echo "  \"sendstatus3\": \"${SENDSTATUS3}\","
 
-    echo "  \"sentok\":   \"${SENT_OK}\","
-    echo "  \"senterr\":  \"${SENT_ER}\","
-    echo "  \"witsok\":   \"${WITS_OK}\","
-    echo "  \"witserr\":  \"${WITS_ER}\","
-    echo "  \"dptdelay\": \"${STATUS_DPTDELAY}\","
-    echo "  \"swapch12\": \"${STATUS_SWAPCH12}\" "
+    echo "  \"sentok\":    \"${SENT_OK}\","
+    echo "  \"senterr\":   \"${SENT_ER}\","
+    echo "  \"witsok\":    \"${WITS_OK}\","
+    echo "  \"witserr\":   \"${WITS_ER}\","
+    echo "  \"dptdelay\":  \"${STATUS_DPTDELAY}\","
+    echo "  \"swapch12\":  \"${STATUS_SWAPCH12}\""
     echo "}"
+}
+
+get_telemetry_2()
+{
+    if [ -r "${TELEMETRYFILE}" ]; then
+        while IFS=' ' read -r key val1 val2 val3 $val4 $val5 $val6 $val7; do
+            set -- $key $val1 $val2 $val3 $val4 $val5 $val6 $val7
+            case "$1" in
+                sendto1:) SENDSTATUS1="$2 $3 $4 $5 $6 $7" ;;
+                sendto2:) SENDSTATUS2="$2 $3 $4 $5 $6 $7" ;;
+                sendto3:) SENDSTATUS3="$2 $3 $4 $5 $6 $7" ;;
+            esac
+        done < "${TELEMETRYFILE}"
+    fi
 }
 
 api_get_protocol()
 {
     CONTENT="[отсутствует]"
     if [ -r "${APPLOGFILE}" ]; then
-        LINES=$(wc -l ${APPLOGFILE} | awk {'print $1'})
-        CONTENT=$(tac ${APPLOGFILE} 2>/dev/null | sed ':a;N;$!ba;s/\n/\\n/g')
-        #CONTENT=$(cat ${APPLOGFILE} 2>/dev/null)
+        #LINES=$(wc -l ${APPLOGFILE} | awk {'print $1'})
+        #CONTENT=$(tac ${APPLOGFILE} 2>/dev/null | sed ':a;N;$!ba;s/\n/\\n/g')
+        LINES=100
+        CONTENT=$(tail -n ${LINES} ${APPLOGFILE} 2>/dev/null | tac | sed ':a;N;$!ba;s/\n/\\n/g')
     fi
     echo "Content-Type: text/plain; charset=application/json"
     echo ""
@@ -319,38 +407,6 @@ api_get_protocol()
     echo "  \"lines\":   \"${LINES}\","
     echo "  \"content\": \"${CONTENT}\" "
     echo "}"
-}
-
-api_save_setup()
-{
-    read -n "${CONTENT_LENGTH}" POST_DATA
-
-    # Декодирование параметров (простая замена %XX символов, если требуется)
-    # и получение переменные ip, gw, mac, ssh, ftp, http, lang, sno
-    NEW_IP=$(echo   "$POST_DATA" | grep -oE 'ip=[^&]+'   | cut -d= -f2)
-    NEW_GW=$(echo   "$POST_DATA" | grep -oE 'gw=[^&]+'   | cut -d= -f2)
-    NEW_MAC=$(echo  "$POST_DATA" | grep -oE 'mac=[^&]+'  | cut -d= -f2 | sed 's/%3A/:/g') # замена url-encoded двоеточий
-    NEW_SSH=$(echo  "$POST_DATA" | grep -oE 'ssh=[^&]+'  | cut -d= -f2)
-    NEW_FTP=$(echo  "$POST_DATA" | grep -oE 'ftp=[^&]+'  | cut -d= -f2)
-    NEW_HTTP=$(echo "$POST_DATA" | grep -oE 'http=[^&]+' | cut -d= -f2)
-    NEW_LANG=$(echo "$POST_DATA" | grep -oE 'lang=[^&]+' | cut -d= -f2)
-    NEW_SNO=$(echo  "$POST_DATA" | grep -oE 'sno=[^&]+'  | cut -d= -f2)
-
-    setup \
-        --ip   "$NEW_IP"   \
-        --www \
-        --gw   "$NEW_GW"   \
-        --mac  "$NEW_MAC"  \
-        --ssh  "$NEW_SSH"  \
-        --ftp  "$NEW_FTP"  \
-        --http "$NEW_HTTP" \
-        --lang "$NEW_LANG" \
-        --sno  "$NEW_SNO" >/dev/null 2>&1
-
-    #echo "Content-Type: text/plain; charset=UTF-8"
-    echo "Content-Type: text/plain"
-    echo ""
-    echo "SUCCESS"
 }
 
 api_save_config()
@@ -961,13 +1017,34 @@ if echo "$QUERY_STRING" | grep -q "api_get_protocol"; then
     exit 0
 fi
 
-if echo "$QUERY_STRING" | grep -q "api_save_setup"; then
-    api_save_setup
+if echo "$QUERY_STRING" | grep -q "api_get_network"; then
+    api_get_network
     exit 0
 fi
 
-if echo "$QUERY_STRING" | grep -q "api_get_setup"; then
-    api_get_setup
+if echo "$QUERY_STRING" | grep -q "api_save_network"; then
+    api_save_network
+    exit 0
+fi
+
+if echo "$QUERY_STRING" | grep -q "api_get_services"; then
+    api_get_services
+    exit 0
+fi
+
+if echo "$QUERY_STRING" | grep -q "api_save_services"; then
+    api_save_services
+    exit 0
+fi
+
+
+if echo "$QUERY_STRING" | grep -q "api_save_misc_config"; then
+    api_save_misc_config
+    exit 0
+fi
+
+if echo "$QUERY_STRING" | grep -q "api_get_misc_config"; then
+    api_get_misc_config
     exit 0
 fi
 
@@ -1035,6 +1112,7 @@ fi
 
 if echo "$QUERY_STRING" | grep -q "api_action_start"; then
     if ! "ps a | grep -E '(/| )esz7$' | grep -v grep" ; then
+        echo "" > "${TELEMETRYFILE}"
         ${BINDIR}/esz7-ctrl start >/dev/null 2>&1
     fi
     echo "Content-Type: text/plain"
@@ -1048,6 +1126,7 @@ if echo "$QUERY_STRING" | grep -q "api_action_start"; then
 fi
 
 if echo "$QUERY_STRING" | grep -q "api_action_restart"; then
+    echo "" > "${TELEMETRYFILE}"
     ${BINDIR}/esz7-ctrl restart >/dev/null 2>&1
     echo "Content-Type: text/plain"
     echo ""

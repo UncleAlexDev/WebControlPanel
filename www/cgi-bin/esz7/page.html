@@ -22,11 +22,6 @@
     .display-config { flex: 1; border: 1px solid #ccc; padding: 12px; border-radius: 6px; background: #f9f9f9; min-width: 0; }
     .display-config h3 { margin-top: 0; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
     .display-config pre { margin: 0; white-space: pre-wrap; font-family: monospace; overflow-x: auto; }
-    .table-setup { width: 100%; max-width: 600px; border-collapse: collapse; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); margin-top: 10px; }
-    .table-setup tr:not(:last-child) { border-bottom: 1px solid #dee2e6 !important; }
-    .table-setup td:first-child { padding: 5px 10px !important; width: 150px; color: #495057; }
-    .table-setup td:last-child  { padding: 5px 10px !important; font-weight: bold; }
-    .table-setup tr:hover { background-color: #f8f9fa; }
     .time-container { display: flex; align-items: center; gap: 10px; width: 100%; }
     .sync-btn { margin-left: 15px; padding: 5px 12px; font-size: 13px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 4px; white-space: nowrap; }
     .sync-btn:hover { background-color: #0056b3; }
@@ -228,6 +223,7 @@
       transform-origin: right center;
       cursor: pointer;
     }
+
     @-moz-document url-prefix() {
       input[type="number"] {
         -moz-appearance: textfield;
@@ -247,8 +243,6 @@
         border-radius: 4px;
 
         background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhOWI3YzYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDkgMTIgMTUgMTggOSI+PC9wb2x5bGluZT48L3N2Zz4=");
-        //background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhOWI3YzYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDkgMTIgMTUgMTggOSI+PC9wb2x5bGluZT48L3N2Zz4=");
-        //background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhOWI3YzYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cG9seWxpbmUgcG9pbnRzPSI2IDkgMTIgMTUgMTggOSI+PC9wb2x5bGluZT48L3N2Zz4=");
         background-size: 20px;
         background-position: right 10px center;
         background-repeat: no-repeat;
@@ -256,19 +250,76 @@
         background-clip: padding-box; 
         cursor: pointer;
         box-sizing: border-box;
-  }
+    }
 
-  select:focus {
+    select:focus {
       border-color: #4b6eaf;
       outline: none;
-  }
+    }
 
-  select option {
-      //background-color: #2b2b2b;    /* Цвет фона выпадающего меню */
+    select option {
+      //background-color: #2b2b2b;
       //color: #a9b7c6;
-  }
+    }
 
-  </style>
+    .sync-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      color: #333333;
+      background-color: #f0f0f0;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .sync-btn:hover {
+      background-color: #e0e0e0;
+    }
+
+    .sync-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .menu-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .menu-title,
+    .submenu-item {
+      padding: 6px 10px;
+      text-decoration: none;
+    }
+
+    .menu-title {
+      margin: 0;
+      font-weight: 600;
+      color: #333333;
+      padding-bottom: 2px;
+    }
+
+    .submenu-item {
+      color: #007acc; /* Цвет ссылок */
+    }
+
+    .submenu-item:hover {
+      color: #005999;
+      background-color: #f5f5f5; /* Легкая подсветка фона при наведении */
+      border-radius: 4px;
+    }
+
+    @keyframes blinker { 
+        50% { opacity: 0; } 
+    }
+
+</style>
 </head>
 <body>
 
@@ -296,7 +347,24 @@
             text-align: center; 
             border-radius: 4px; 
             box-sizing: border-box;
-            font-weight: bold;">WAIT</div>
+            font-weight: bold;">WAIT
+        </div>
+
+        <div class='value-display-bold' id='lbl_error2' style="
+            display: none;
+            animation: blinker 1s linear infinite;
+            background-color: red;
+            color: white;
+            width: 100px;
+            margin-left: 50px;
+            border: 1px solid #f5c6cb;
+            font-size: 0.85em;
+            padding: 2px 0;
+            text-align: center;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-weight: bold;">ERROR
+        </div>
     </div>
     
     <span id='lbl_date' style="font-size: 0.95em; color: #1a73e8; font-weight: bold; letter-spacing: 0.5px;"> --:--:-- </span>
@@ -316,13 +384,20 @@
   <div class='sidebar'>
     <a href="#" id="menu_status"    onclick="switchView('status')" class="active">Статус системы</a>
     <a href="#" id="menu_telemetry" onclick="switchView('telemetry')">Телеметрия</a>
-    <div class="menu-group">
-        <a href="#" id="menu_config" onclick="switchView('config')">Конфигурация</a>
-        <a href="#" id="menu_adccfg" onclick="switchView('adccfg')" class="submenu-item">АЦП</a>
-        <a href="#" id="menu_wits"   onclick="switchView('wits')" class="submenu-item">Wits</a>
-    </div>
-    <a href="#" id="menu_setup"     onclick="switchView('setup')">Системные настройки</a>
     <a href="#" id="menu_protocol"  onclick="switchView('protocol')">Протокол работы</a>
+    <div class="menu-group">
+        <span id="menu_config" class="menu-title">Конфигурация</span>
+        <a href="#" id="menu_atlascfg" onclick="switchView('atlascfg')" class="submenu-item">Атлас</a>
+        <a href="#" id="menu_adccfg"   onclick="switchView('adccfg')"   class="submenu-item">АЦП</a>
+        <a href="#" id="menu_witscfg"  onclick="switchView('witscfg')"  class="submenu-item">Wits</a>
+    </div>
+    <div class="menu-group">
+        <span id="menu_syscfg" class="menu-title">Системные настройки</span>
+        <a href="#" id="menu_services" onclick="switchView('services')" class="submenu-item">Службы</a>
+        <a href="#" id="menu_network"  onclick="switchView('network')"  class="submenu-item">Сеть</a>
+        <a href="#" id="menu_misc"     onclick="switchView('misc')"     class="submenu-item">Разное</a>
+        <a href="#" id="menu_reboot"   onclick="switchView('reboot')"   class="submenu-item">Перезапуск</a>
+    </div>
     <a href="#" id="menu_updates"   onclick="switchView('updates')">Обновления</a>
   </div>
 
@@ -344,7 +419,16 @@
       <div class='value-row'>
         <div class='value-label'>Текущее время</div>
         <div class='value-display' id='lbl_time'>...<br>&nbsp;</div>
-        <button class='sync-btn' onclick='syncTime(this)'>Синхронизировать</button>
+<!---        <button class='sync-btn' onclick='syncTime(this)'>Синхронизировать</button>
+--->
+             <button class="sync-btn" onclick="syncTime(this)" title="Синхронизировать время">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="6" />
+    <polyline points="12 9 12 12 14 12" />
+    <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
+  </svg>
+</button>
+
       </div>
  
       <div class='value-row'>
@@ -369,10 +453,10 @@
     </div>
 
     <!-- Страница 2: ВКЛАДКА КОНФИГУРАЦИИ -->
-    <div id="view_config" class="page-view" style="display: none;">
+    <div id="view_atlascfg" class="page-view" style="display: none;">
 
       <!-- Страница 2.1 ПРОСМОТР КОНФИГ. ФАЙЛА -->
-      <div id="sub_config_show">
+      <div id="sub_atlascfg_show">
         <div class='panel-title' style='display: flex; align-items: baseline; gap: 10px; text-align: left;'>
           <a href="#" onclick="toggleConfigMode('edit')" style='text-decoration: none; color: #007bff;'>[назад]</a>
         </div>
@@ -386,7 +470,7 @@
       </div>
 
       <!-- Страница 2.2: ФОРМА РЕДАКТИРОВАНИЯ КОНФИГУРАЦИИ -->
-      <div id="sub_config_edit" style="display: none;">
+      <div id="sub_atlascfg_edit" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
 
           <!-- ФОРМА РЕДАКТИРОВАНИЯ ПАРАМЕТРОВ АТЛАС -->
@@ -449,13 +533,13 @@
            </div>
 
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='button' id="btn_setup_cancel" class='btn-save btn-secondary'
+             <button type='submit' id="btn_atlascfg_submit" class='btn-save btn-success'
+               style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+             > Сохранить изменения </button>
+             <button type='button' id="btn_atlascfg_cancel" class='btn-save btn-secondary'
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
                onclick='loadAndParseConfigToInputs()'
              > Отмена </button>
-             <button type='submit' id="btn_setup_submit" class='btn-save btn-success'
-               style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-             > Сохранить изменения </button>
             <a href="#" onclick="toggleConfigMode('show')" style='text-decoration: none; color: #007bff; margin-left: auto; align-self: center;'>[файл]</a>
            </div>
           </form>
@@ -515,21 +599,21 @@
              <span style='color: #444; font-size:0.9em;'>Разделитель десятичных знаков</span>
            </div>
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='button' id="btn_setup_cancel" class='btn-save btn-secondary' 
+             <button type='submit' id="btn_siucfg_submit" class='btn-save btn-success'
+               style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+             > Сохранить изменения </button>
+             <button type='button' id="btn_siucfg_cancel" class='btn-save btn-secondary' 
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
                onclick='loadAndParseConfigToInputs()'
              > Отмена </button>
-             <button type='submit' id="btn_setup_submit" class='btn-save btn-success'
-               style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-             > Сохранить изменения </button>
            </div>
           </form>
         </div> 
       </div>
     </div>
 
-    <!-- Страница 3: ВКЛАДКА Wits -->
-    <div id="view_wits" class="page-view" style="display: none;">
+    <!-- Страница 3: ВКЛАДКА Wits Config-->
+    <div id="view_witscfg" class="page-view" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
           <form id="configWits" onsubmit="saveWitsConfig(event)" style='margin: 0;'>
            <div style='display: grid; grid-template-columns: 180px 1fr; gap: 6px 15px; align-items: center;'>
@@ -564,12 +648,12 @@
            </div>
 
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='button' id="btn_wits_cancel" class='btn-save btn-secondary'
-               style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-               onclick='loadWitsConfig()'> Отмена </button>
              <button type='submit' id="btn_wits_submit" class='btn-save btn-success'
                style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
              > Сохранить изменения </button>
+             <button type='button' id="btn_wits_cancel" class='btn-save btn-secondary'
+               style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+               onclick='loadWitsConfig()'> Отмена </button>
            </div>
           </form>
         </div>
@@ -588,129 +672,160 @@
            </div>
 
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='button' id="btn_adc_cancel" class='btn-save btn-secondary'
-               style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-               onclick='loadADCConfig()'> Отмена </button>
              <button type='submit' id="btn_adc_submit" class='btn-save btn-success'
                style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
              > Сохранить изменения </button>
+             <button type='button' id="btn_adc_cancel" class='btn-save btn-secondary'
+               style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+               onclick='loadADCConfig()'> Отмена </button>
            </div>
           </form>
         </div>
     </div>
 
-    <!-- Страница 4: НАСТРОЙКИ СИСТЕМЫ -->
-    <div id="view_setup" class="page-view" style="display: none; padding: 20px;">
+    <!-- Страница: НАСТРОЙКИ СЕТИ -->
+    <div id="view_network" class="page-view" style="display: none;">
+      <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
 
-        <!-- Шапка с кнопками управления -->
-        <div class='panel-title' style="display: flex; align-items: baseline; gap: 10px; text-align: left; margin-bottom: 15px;">
-            <h2 style="margin: 0;">Системные настройки</h2>
-        </div>
+        <!-- ФОРМА РЕДАКТИРОВАНИЯ НАСТРОЕК СЕТИ -->
+        <form id="configFormNetwork" onsubmit="saveNetworkConfig(event)" style='margin: 0;'>
+          <div style='display: grid; grid-template-columns: 150px 280px 1fr; gap: 6px 15px; align-items: center;'>
+            <!-- IP-адрес -->
+            <label style='font-weight: bold;' for='input_net_ip'>IP-адрес</label>
+            <input type='text' id='input_net_ip' name='net_ip'
+                   oninput="this.value = this.value.replace(/[^0-9.]/g, '');" />
+            <span style='color: #666; font-size:0.9em;'>Статический IP-адрес</span>
 
-        <!-- Страница 4.1 РЕЖИМ ПРОСМОТРА -->
-        <div id="setup_view_mode">
-            <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
-                <div style='display: grid; grid-template-columns: 130px 1fr; gap: 6px 15px; align-items: center;'>
+            <!-- Маска подсети -->
+            <label style='font-weight: bold;' for='input_net_mask'>Маска подсети</label>
+            <input type='text' id='input_net_mask' name='net_mask'
+                   oninput="this.value = this.value.replace(/[^0-9.]/g, '');" />
+            <span style='color: #666; font-size:0.9em;'>Обычно 255.255.255.0</span>
 
-                    <span style='font-weight: bold;'>IP Address</span>
-                    <div id="lbl_setup_ip" style='padding: 4px 0; font-weight: bold;'>—</div>
+            <!-- Основной шлюз -->
+            <label style='font-weight: bold;' for='input_net_gateway'>Шлюз в сети</label>
+            <input type='text' id='input_net_gateway' name='net_gw'
+                   oninput="this.value = this.value.replace(/[^0-9.]/g, '');" />
+            <span style='color: #666; font-size:0.9em;'>Адрес шлюза сети<br>(обычно отсутствует)</span>
 
-                    <span style='font-weight: bold;'>MAC Address</span>
-                    <div id="lbl_setup_mac" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>SSH Service</span>
-                    <div id="lbl_setup_ssh" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>FTP Service</span>
-                    <div id="lbl_setup_ftp" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>HTTP Service</span>
-                    <div id="lbl_setup_http" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>Language</span>
-                    <div id="lbl_setup_lang" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>Serial No</span>
-                    <div id="lbl_setup_sno" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                    <span style='font-weight: bold;'>Gateway</span>
-                    <div id="lbl_setup_gw" style='padding: 4px 0; font-weight: bold;'>—</div>
-
-                </div>
-
-                <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 0px;'>
-                  <button type="button" id="btn_setup_edit" class="btn-save" onclick="toggleSetupMode('edit')"
-                  style="background-color: #0069d9; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"> Изменить </button>
-
-                  <button type="button" id="btn_reboot" class='button button-reboot' onclick="triggerAction('api_action_reboot')"
-                  style="cursor: pointer; border-radius: 4px; font-weight: bold; margin-left: auto;"> Reboot </button>
-                  <!-- style="margin-left: auto; margin-right: 20px;"
-                  -->
-                </div>
-
+            <!-- MAC-адрес (первые 3 байта фиксированы (Xilinx)) -->
+            <input type="hidden" id="input_net_mac_full" name="net_mac" />
+            <label style='font-weight: bold;' for='input_net_mac'>MAC-адрес</label>
+            <div style='display: flex; align-items: center; gap: 4px;'>
+                <span style='color: #555; font-family: monospace; font-size: 1.1em; background: #e9ecef; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px 0 0 4px; border-right: none; user-select: none;'>00:0a:35:</span>
+                <input type='text' id='input_net_mac' maxlength='8'
+                    style='font-family: monospace; font-size: 1.1em; border-radius: 0 4px 4px 0; flex-grow: 1; padding: 4px 8px;'
+                    oninput="
+                    let v = this.value.toLowerCase().replace(/[^0-9a-f]/g, '');
+                    if (v.length > 2) v = v.slice(0,2) + ':' + v.slice(2);
+                    if (v.length > 5) v = v.slice(0,5) + ':' + v.slice(5);
+                    this.value = v.slice(0, 8);" />
             </div>
-        </div>
+            <span style='color: #666; font-size:0.9em;'>Xilinx + адрес устройства<br>(формат: xx:xx:xx)</span>
+          </div>
 
-        <!-- Страница 4.2 РЕЖИМ РЕДАКТИРОВАНИЯ -->
-        <div id="setup_edit_mode" style="display: none;">
-            <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+          <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 150px;'>
+            <button type='submit' id="btn_network_submit" class='btn-save btn-success'
+              style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+            > Сохранить изменения </button>
+        
+            <button type='button' id="btn_network_cancel" class='btn-save btn-secondary'
+              style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+              onclick='loadNetworkConfig()'
+            > Отмена </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
-                <form id="sysSetupForm" onsubmit="saveSystemSetup(event)" style='margin: 0;'>
-                    <div style='display: grid; grid-template-columns: 120px 1fr; gap: 6px 15px; align-items: center;'>
+    <!-- Страница: ЗАПУСК СЛУЖБ -->
+    <div id="view_services" class="page-view" style="display: none;">
+        <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
 
-                        <label style='font-weight: bold;'>IP Address</label>
-                        <input type="text" name="ip" id="input_setup_ip" required placeholder="xxx.xxx.xxx.xxx (or dhcp)" />
+            <form id="sysServicesForm" onsubmit="saveSystemServices(event)" style='margin: 0;'>
+                <div style='display: grid; grid-template-columns: max-content 1fr; gap: 6px 15px; align-items: center;'>
 
-                        <label style='font-weight: bold;'>Gateway</label>
-                        <input type="text" name="gw" id="input_setup_gw" placeholder="xxx.xxx.xxx.xxx" />
+                    <label style='font-weight: bold;'>SSH Service</label>
+                    <select name="ssh" id="input_ssh" style="width: max-content; padding-right: 50px;">
+                        <option value="yes">yes</option>
+                        <option value="no">no</option>
+                    </select>
 
-                        <label style='font-weight: bold;'>MAC Address</label>
-                        <input type="text" name="mac" id="input_setup_mac" required pattern="^([0-9A-Fa-f]{2}[:\-]){5}([0-9A-Fa-f]{2})$" placeholder="00:0a:35:ba:af:??" />
+                    <label style='font-weight: bold;'>FTP Service</label>
+                    <select name="ftp" id="input_ftp" style="width: max-content; padding-right: 50px;">
+                        <option value="yes">yes</option>
+                        <option value="no">no</option>
+                    </select>
 
-                        <label style='font-weight: bold;'>SSH Service</label>
-                        <select name="ssh" id="input_setup_ssh">
-                            <option value="yes">yes</option>
-                            <option value="no">no</option>
-                        </select>
-
-                        <label style='font-weight: bold;'>FTP Service</label>
-                        <select name="ftp" id="input_setup_ftp">
-                            <option value="yes">yes</option>
-                            <option value="no">no</option>
-                        </select>
-
-                        <label style='font-weight: bold;'>HTTP Service</label>
-                        <select name="http" id="input_setup_http">
-                            <option value="yes">yes</option>
-                            <option value="no">no</option>
-                        </select>
-
-                        <label style='font-weight: bold;'>Language</label>
-                        <input type="text" name="lang" id="input_setup_lang" required placeholder="ru_RU.UTF-8" />
-
-                        <label style='font-weight: bold;'>Serial No</label>
-                        <input type="text" name="sno" id="input_setup_sno" required placeholder="AAAA-BBBB-CCCC-...-FFFF" />
-
-                        <div></div>
-                        <div style="margin-top: 5px; display: flex; gap: 10px;">
-                          <button type="submit" id="btn_setup_submit" class="btn-save btn-success"
-                            style="background-color: #28a745; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-                          >Сохранить изменения</button>
-                          <button type="button" id="btn_setup_cancel" class="btn-save btn-secondary"
-                            style="background-color: #6c757d; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-                            onclick="toggleSetupMode('view')"
-                          > Назад </button>
-                        </div>
-
+                    <label style='font-weight: bold;'>HTTP Service</label>
+                    <select name="http" id="input_http" style="width: max-content; padding-right: 50px;">
+                        <option value="yes">yes</option>
+                        <option value="no">no</option>
+                    </select>
+                    <div></div>
+                    <div style="margin-top: 5px; display: flex; gap: 10px;">
+                      <button type="submit" id="btn_services_submit" class="btn-save btn-success"
+                        style="background-color: #28a745; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+                      >Сохранить изменения</button>
+                      <button type="button" id="btn_services_cancel" class="btn-save btn-secondary"
+                        style="background-color: #6c757d; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+                        onclick='loadSystemServices()'
+                      > Отмена </button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
+    </div>
+
+    <!-- Страница: РАЗНОЕ -->
+    <div id="view_misc" class="page-view" style="display: none;">
+      <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+
+        <form id="sysMiscForm" onsubmit="saveMiscConfig(event)" style='margin: 0;'>
+          <div style='display: grid; grid-template-columns: max-content 1fr; gap: 6px 15px; align-items: center;'>
+            <label style='font-weight: bold;' for='input_serno'>Serail No</label>
+            <input type='text' id='input_serno' name='serno' />
+
+            <label style='font-weight: bold;' for='input_lang'>Language</label>
+            <input type='text' id='input_lang' name='lang' />
+          </div>
+
+          <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 150px;'>
+            <button type='submit' id="btn_misc_submit" class='btn-save btn-success'
+              style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+            > Сохранить изменения </button>
+        
+            <button type='button' id="btn_misc_cancel" class='btn-save btn-secondary'
+              style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+              onclick='loadMiscConfig()'
+            > Отмена </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Страница: reboot -->
+    <div id="view_reboot" class="page-view" style="display: none;">
+      <div style='display: flex; justify-content: center; align-items: center; width: 100%; padding: 20px 0;'>
+        <div style='border: 1px solid #ccc; padding: 25px; border-radius: 6px; background-color: #f9f9f9; width: 100%; max-width: 400px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); text-align: center;'>
+          <h3 style="margin: 0 0 15px 0; color: #333; font-family: system-ui, sans-serif; font-size: 18px;">Перезагрузка устройства</h3>
+          <p style="margin: 0 0 20px 0; color: #666; font-family: system-ui, sans-serif; font-size: 14px;">Внимание! Действие прервет текущие процессы.</p>
+          <form id="rebootForm" style='margin: 0;'>
+             <div style='display: flex; justify-content: center; border-top: 1px solid #eee; padding-top: 18px;'>
+                <button type="button" id="btn_reboot" class='button button-reboot' onclick="triggerAction('api_action_reboot')"
+                        style="background-color: #dc3545; color: white; border: 1px solid #dc3545; padding: 10px 24px; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 15px; transition: background-color 0.2s ease, border-color 0.2s ease;"
+                        onmouseover="this.style.backgroundColor='#bd2130'; this.style.borderColor='#b21f2d'"
+                        onmouseout="this.style.backgroundColor='#dc3545'; this.style.borderColor='#dc3545'"
+                > Reboot </button>
+             </div>
+          </form>
+        </div>
+      </div>
     </div>
 
     <!-- Страница 5: Телеметрия -->
     <div id='view_telemetry' class='page-view' style='display: none; padding: 20px;'>
-        <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 300px 300px max-content; gap: 10px 20px; align-items: center;'>
+        <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 130px 300px max-content; gap: 10px 20px; align-items: center;'>
 
             <span style='font-weight:bold;'>Время работы ПО</span>
             <div id='fld_uptime2' style='grid-column: span 3; padding: 2px 0; font-weight: bold;'>&nbsp;</div>
@@ -775,7 +890,7 @@
     <div id="view_protocol" class="page-view" style="display: none; padding: 20px; max-width: 800px;">
         <div style="margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px;">
             <span style="font-size: 1.4em; font-weight: bold;">Протокол ПО</span>
-            <span style="font-size: 0.8em; color: #555;">[последние <span id="log_file_lines">0</span> строк]</span>
+            <span style="font-size: 0.8em; color: #555;">[последние <span id="log_file_lines">0</span> строк, обратный порядок]</span>
         </div>
         <div class='display-config'>
             <pre id='log_file_content' style='font-size: 1.2em; margin: 0;'>...</pre>
@@ -805,9 +920,8 @@
               <div id="version_fmw" class="version-output-box">...</div>
           </div>
 
-           <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-              <button type="button" id="btn_reboot" class='button button-reboot' onclick="triggerAction('api_action_reboot')"
-              style="cursor: pointer; border-radius: 4px; font-weight: bold; margin-left: auto;"> Reboot </button>
+           <div style='display: flex; gap: 10px; margin-top: 10px; border-top: 1px solid #ccc; padding-top: 10px; padding-left: 135px;'>
+              <span style="font-weight: bold; margin-left: auto;"> После обновлений необходимо перезапустить устройство </span>
            </div>
 
         </div>
