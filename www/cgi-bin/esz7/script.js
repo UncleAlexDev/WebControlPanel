@@ -669,7 +669,7 @@ function loadAndParseConfigToInputs()
 
             /* Массив всех возможных полей для обнуления (включая SIU параметры) */
             const fields = ['host1','port11','port12','host2','port21','port22',
-                            'host3','port31','port32','wits_port','proto_ver',
+                            'host3','port31','port32','proto_ver',
                             'ads_cmd_port','ads_data_port','ss_cmd_port',
                             'ss_dats_port','dtr_cmd_port',
                             'dtr_data_port','SystemUnits','Decimal'];
@@ -831,7 +831,7 @@ function loadWitsConfig()
             const lines = data.split('\n');
 
             /* Массив всех возможных полей для обнуления */
-            const fields = ['wits_wellid', 'wits_recid', 'ps1_code', 'ps2_code',
+            const fields = ['port', 'wellid', 'recid', 'ps1_code', 'ps2_code',
                             'hkld_code', 'enc1_code',  'enc2_code'];
             fields.forEach(f => { document.getElementById('input_'+f).value = ''; });
 
@@ -843,13 +843,14 @@ function loadWitsConfig()
                 let key = kv[0].trim();
                 let val = kv[1].split('#')[0].trim(); 
                 switch (key) {
-                    case 'rec01':     key='wits_wellid'; break;
-                    case 'rec03':     key='wits_recid';  break;
-                    case 'pressure1': key='ps1_code';    break;
-                    case 'pressure2': key='ps2_code';    break;
-                    case 'hookload':  key='hkld_code';   break;
-                    case 'encoder1':  key='enc1_code';   break;
-                    case 'encoder2':  key='enc2_code';   break;
+                    case 'port':      key='port';      break;
+                    case 'rec01':     key='wellid';    break;
+                    case 'rec03':     key='recid';     break;
+                    case 'pressure1': key='ps1_code';  break;
+                    case 'pressure2': key='ps2_code';  break;
+                    case 'hookload':  key='hkld_code'; break;
+                    case 'encoder1':  key='enc1_code'; break;
+                    case 'encoder2':  key='enc2_code'; break;
                     default:
                         console.warn("Unknown key: ", key);
                         key='a5ebaca';

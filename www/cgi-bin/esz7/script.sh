@@ -419,7 +419,7 @@ api_save_config()
     DECODED_DATA=$(printf '%b' $(echo "$POST_DATA" | sed 's/%/\\x/g'))
     # основные поля (NL - с новой строки выводить поле)
     if [ "$MODE" = "ATLAS" ]; then
-        FIELDS="host1 port11 port12 NL host2 port21 port22 NL host3 port31 port32 NL wits_port"
+        FIELDS="host1 port11 port12 NL host2 port21 port22 NL host3 port31 port32"
     else
         FIELDS="ads_cmd_port ads_data_port NL ss_cmd_port ss_dats_port NL dtr_cmd_port dtr_data_port NL wits_port NL SystemUnits Decimal"
     fi
@@ -513,7 +513,7 @@ api_save_config()
             # если поля нет в body, но это валидный параметр — дописывается
             if [ "$MODE" = "ATLAS" ]; then
                 case "$key" in
-                    host1|port11|port12|host2|port21|port22|host3|port31|port32|wits_port|proto_ver)
+                    host1|port11|port12|host2|port21|port22|host3|port31|port32|proto_ver)
                         echo "${key}=${value}" >> "${body}" ;;
                 esac
             else
@@ -594,19 +594,21 @@ api_save_wits_config()
 {
     read -n "${CONTENT_LENGTH}" POST_DATA
 
-    WELLID=$(echo    "$POST_DATA" | grep -oE 'wits_wellid=[^&]+'  | cut -d= -f2 | sed 's/\+/_/g; s/%3A/_/g; s/%2C/_/g; s/,/_/g; s/\./_/g')
-    RECID=$(echo     "$POST_DATA" | grep -oE 'wits_recid=[^&]+'   | cut -d= -f2)
-    PS1_CODE=$(echo  "$POST_DATA" | grep -oE 'ps1_code=[^&]+'     | cut -d= -f2)
-    PS2_CODE=$(echo  "$POST_DATA" | grep -oE 'ps2_code=[^&]+'     | cut -d= -f2)
-    HKLD_CODE=$(echo "$POST_DATA" | grep -oE 'hkld_code=[^&]+'    | cut -d= -f2)
-    ENC1_CODE=$(echo "$POST_DATA" | grep -oE 'enc1_code=[^&]+'    | cut -d= -f2)
-    ENC2_CODE=$(echo "$POST_DATA" | grep -oE 'enc2_code=[^&]+'    | cut -d= -f2)
+    PORT=$(echo      "$POST_DATA" | grep -oE 'port=[^&]+'      | cut -d= -f2)
+    WELLID=$(echo    "$POST_DATA" | grep -oE 'wellid=[^&]+'    | cut -d= -f2 | sed 's/\+/_/g; s/%3A/_/g; s/%2C/_/g; s/,/_/g; s/\./_/g')
+    RECID=$(echo     "$POST_DATA" | grep -oE 'recid=[^&]+'     | cut -d= -f2)
+    PS1_CODE=$(echo  "$POST_DATA" | grep -oE 'ps1_code=[^&]+'  | cut -d= -f2)
+    PS2_CODE=$(echo  "$POST_DATA" | grep -oE 'ps2_code=[^&]+'  | cut -d= -f2)
+    HKLD_CODE=$(echo "$POST_DATA" | grep -oE 'hkld_code=[^&]+' | cut -d= -f2)
+    ENC1_CODE=$(echo "$POST_DATA" | grep -oE 'enc1_code=[^&]+' | cut -d= -f2)
+    ENC2_CODE=$(echo "$POST_DATA" | grep -oE 'enc2_code=[^&]+' | cut -d= -f2)
 
 
     local head="${WITSCFGFILE}.head"
     awk '/^#/ && !done { print; next } { done=1 }' "${WITSCFGFILE}" > "${head}"
 
     mv "$head" ${WITSCFGFILE}.new
+    printf "port=%d\n"        "$PORT"      >> ${WITSCFGFILE}.new
     printf "rec01=%s\n"       "$WELLID"    >> ${WITSCFGFILE}.new
     printf "rec03=%s\n"       "$RECID"     >> ${WITSCFGFILE}.new
     printf "pressure1=%02d\n" "$PS1_CODE"  >> ${WITSCFGFILE}.new
@@ -1092,6 +1094,7 @@ if echo "$QUERY_STRING" | grep -q "api_get_wits_config"; then
         cat > ${WITSCFGFILE} << EOF
 # Created: ${current_date}
 #
+port=0
 rec01=The Well
 rec03=151
 pressure1=
@@ -1109,6 +1112,10 @@ EOF
     exit 0
 fi
 
+if echo "$QUERY_STRING" | grep -q "api_save_wits_config"; then
+    api_save_wits_config
+    exit 0
+fi
 
 if echo "$QUERY_STRING" | grep -q "api_action_start"; then
     if ! "ps a | grep -E '(/| )esz7$' | grep -v grep" ; then
@@ -1157,11 +1164,6 @@ fi
 
 if echo "$QUERY_STRING" | grep -q "api_save_adc_config"; then
     api_save_adc_config
-    exit 0
-fi
-
-if echo "$QUERY_STRING" | grep -q "api_save_wits_config"; then
-    api_save_wits_config
     exit 0
 fi
 

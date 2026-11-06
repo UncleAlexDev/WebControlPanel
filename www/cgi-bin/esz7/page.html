@@ -517,10 +517,6 @@
              <input type='text' id='input_port32' name='port32' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
              <span style='color: #666; font-size:0.9em;'></span>
 
-             <label style='font-weight: bold; font-size:0.9em;' for='input_port32'>Wits порт</label>
-             <input type='text' id='input_wits_port' name='wits_port' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
-             <span style='color: #666; font-size:0.9em;'></span>
-
              <div style='grid-column: span 3; border-top: 1px dashed #ddd; margin: 3px 0;'></div>
 
              <label style='font-weight: bold; font-size:0.9em;' for='input_proto_ver'>Протокол [0..1]</label>
@@ -612,19 +608,24 @@
       </div>
     </div>
 
-    <!-- Страница 3: ВКЛАДКА Wits Config-->
+    <!-- Страница 3: ВКЛАДКА Wits Config -->
     <div id="view_witscfg" class="page-view" style="display: none;">
-        <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+        <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 480px;'>
           <form id="configWits" onsubmit="saveWitsConfig(event)" style='margin: 0;'>
            <div style='display: grid; grid-template-columns: 180px 1fr; gap: 6px 15px; align-items: center;'>
 
+             <label style='font-weight: bold; font-size:0.9em;' for='input_port'>Wits порт</label>
+             <input type='text' id='input_port' name='port' />
+<!--             <input type='text' id='input_wits_port' name='wits_port' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
+-->
+
              <span style="grid-column: span 2; border-bottom: 2px dashed #ccc; margin: 15px 0; font-weight: bold;">Wits запись №1</span>
 
-             <label style='font-weight: bold;' for='input_wits_wellid'>Идентификатор скважины</label>
-             <input type='text' id='input_wits_wellid' name='wits_wellid'/>
+             <label style='font-weight: bold;' for='input_wellid'>Идентификатор скважины</label>
+             <input type='text' id='input_wellid' name='wellid'/>
 
-             <label style='font-weight: bold;' for='input_wits_recid'>Идентификатор записи</label>
-             <input type='text' id='input_wits_recid' name='wits_recid'/>
+             <label style='font-weight: bold;' for='input_recid'>Идентификатор записи</label>
+             <input type='text' id='input_recid' name='recid'/>
 
              <span style="grid-column: span 2; border-bottom: 1px dashed #ccc; margin: 15px 0;"></span>
 
