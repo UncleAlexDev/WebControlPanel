@@ -5,7 +5,7 @@
 @setlocal enabledelayedexpansion
 
 @SET PRJNAME=bbi2-wcp
-@SET BINDIR=www\cgi-bin\esz7
+@SET BINDIR=www\cgi-bin\bbi
 @SET EXEFILE=%BINDIR%\control
 @SET DEPLOY_DIR=..\%PRJNAME%-deploy
 

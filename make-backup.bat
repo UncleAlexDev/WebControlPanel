@@ -3,7 +3,7 @@
 
 :: -----------------------------------------------
 
-@SET BINDIR=www\cgi-bin\esz7
+@SET BINDIR=www\cgi-bin\bbi
 @for /f "tokens=1" %%A in (%BINDIR%\VERSION) do @(
     @set "VERSION=%%~A"
 )
