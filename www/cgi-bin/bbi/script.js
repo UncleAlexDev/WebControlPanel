@@ -9,7 +9,7 @@ function message_no_answer(err)
 {
     msg = "Нет ответа";
     console.error("AJAX: No answer: ", err);
-    message(msg + "\n[" + err.message + "]", 'error', 15000);
+    message(msg + "\n" + err.message, 'error', 15000);
 }
 
 function check_500_status(status)
@@ -180,11 +180,12 @@ function loadStatus()
   fetch('?api_get_status')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\nServer error: " + response.status);
             }
             return response.json();
         })
         .then(data => {
+            message_close();
             currentMode = data.mode;
             document.getElementById('lbl_time'     ).innerHTML = data.time;
             document.getElementById('lbl_sysuptime').innerText = data.sysuptime;
@@ -290,6 +291,7 @@ function loadVersions()
             return response.json();
         })
         .then(data => {
+            message_close();
             app.innerHTML = data.app_ver ? data.app_ver : "-";
             wcp.innerHTML = data.wcp_ver ? data.wcp_ver : "-";
             fmw.innerHTML = data.fmw_ver ? data.fmw_ver : "-";
@@ -317,6 +319,7 @@ function loadNetworkConfig() {
             return response.json();
         })
         .then(data => {
+            message_close();
             const MAC_PREFIX = "00:0a:35:"; // Xilinx
             let mac = (data.mac || "").toLowerCase().trim();
             if (mac.startsWith(MAC_PREFIX)) {
@@ -390,11 +393,12 @@ function loadSystemServices()
     fetch('?api_get_services')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\nServer error: " + response.status);
             }
             return response.json();
         })
         .then(data => {
+            message_close();
             document.getElementById('input_ssh').value  = data.ssh  || '—';
             document.getElementById('input_ftp').value  = data.ftp  || '—';
             document.getElementById('input_http').value = data.http || '—';
@@ -451,11 +455,12 @@ function loadMiscConfig()
     fetch('?api_get_misc_config')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\nServer error: " + response.status);
             }
             return response.json();
         })
         .then(data => {
+            message_close();
             document.getElementById('input_serno').value = data.serno || '—';
             document.getElementById('input_lang').value  = data.lang  || '—';
         })
@@ -511,11 +516,12 @@ function loadTelemetry()
     fetch('?api_get_telemetry')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\nServer error: " + response.status);
             }
             return response.json();
         })
         .then(data => {
+            message_close();
             document.getElementById('fld_appuptime').innerHTML = data.appuptime ? data.appuptime : "-";
             document.getElementById('fld_enc1').innerHTML = data.enc1 ? data.enc1 : "-";
             document.getElementById('fld_enc2').innerHTML = data.enc2 ? data.enc2 : "-";
@@ -645,6 +651,7 @@ function loadProtocol()
             return response.json();
         })
         .then(data => {
+            message_close();
             document.getElementById('log_file_lines').innerText = data.lines;
             document.getElementById('log_file_content').innerText = data.content;
         })
@@ -658,6 +665,7 @@ function loadAtlasConfig()
     fetch('?api_get_atlas_config')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const form = document.getElementById('configFormAtlas');
             if (!form) return;
 
@@ -739,6 +747,7 @@ function loadSara2Config()
     fetch('?api_get_sara2_config')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const lines = data.split('\n');
             const fields = ['ServerPort','BroadcastPort'];
             fields.forEach(f => { document.getElementById('input_'+f).value = ''; });
@@ -811,6 +820,7 @@ function loadAPSConfig()
     fetch('?api_get_aps_config')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const form = document.getElementById('configFormAPS');
             if (!form) return;
 
@@ -892,6 +902,7 @@ function loadADCConfig()
     fetch('?api_get_adc_config')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const form = document.getElementById('configFormADC');
             if (!form) return;
 
@@ -982,6 +993,7 @@ function loadWitsConfig()
     fetch('?api_get_wits_config')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const lines = data.split('\n');
 
             /* Массив всех возможных полей для обнуления */
@@ -1312,6 +1324,14 @@ async function uploadFile(input)
   reader.readAsArrayBuffer(file);
 }
 
+function message_close()
+{
+    const container = document.getElementById('message-container');
+    if (!container) return;
+    container.innerHTML = '';
+}
+
+
 function message(text, type = 'info', timeout = 5000, style = '')
 {
     const container = document.getElementById('message-container');
@@ -1359,6 +1379,7 @@ function loadBBIMode()
     fetch('?api_get_bbi_mode')
         .then(response => response.text())
         .then(data => {
+            message_close();
             const el = document.getElementById('id_bbimode');
             const name = data.trim();
             switch (name) {

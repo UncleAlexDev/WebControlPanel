@@ -9,43 +9,44 @@ WWWDIR=$(readlink /var/www)
 MODE=""
 DEV_NAME="ББИ II"
 MODE_NAME="---"
+APPCTRL="app-ctrl"
 
 if [ -f ${ROOTDIR}/.ATLAS ]; then
     MODE="ATLAS"
     MODE_NAME="Атлас"
     APP_NAME="bbi2-atlas"
-    APPCTRL="atlas-ctrl"
     APPDIR="${ROOTDIR}/atlas"
     CFGFILE="${APPDIR}/atlas.cfg"
     ADCCFGFILE="${APPDIR}/adc.cfg"
     WITSCFGFILE="${APPDIR}/wits.cfg"
     STATUSFILE="${APPDIR}/atlas.sts"
     APPLOGFILE="/var/log/atlas.log"
+    ATLAS_DIR="${APPDIR}"
 fi
 
 if [ -f ${ROOTDIR}/.SARA2 ]; then
     MODE="SARA2"
     MODE_NAME="Sara2"
     APP_NAME="bbi2-sara2"
-    APPCTRL="sara2-ctrl"
     APPDIR="${ROOTDIR}/sara2"
     CFGFILE="${APPDIR}/sara2.cfg"
     ADCCFGFILE="${APPDIR}/adc.cfg"
     STATUSFILE="${APPDIR}/sara2.sts"
     APPLOGFILE="/var/log/sara2.log"
+    SARA2_DIR="${APPDIR}"
 fi
 
 if [ -f ${ROOTDIR}/.APS ]; then
     MODE="APS"
     MODE_NAME="APS SIU"
     APP_NAME="bbi2-aps"
-    APPCTRL="aps-ctrl"
     APPDIR="${ROOTDIR}/aps"
-    CFGFILE="${APPDIR}/aps.cfg"
+    CFGFILE="${APPDIR}/siu.cfg"
     ADCCFGFILE="${APPDIR}/adc.cfg"
     WITSCFGFILE="${APPDIR}/wits.cfg"
-    STATUSFILE="${APPDIR}/aps.sts"
-    APPLOGFILE="/var/log/aps.log"
+    STATUSFILE="${APPDIR}/siu.sts"
+    APPLOGFILE="/var/log/siu.log"
+    APS_DIR="${APPDIR}"
 fi
 
 TELEMETRYFILE="${TMPDIR}/telemetry.txt"
@@ -180,14 +181,17 @@ api_get_status()
 
     IPADR=$(ip addr show 2>/dev/null | awk '/inet / {print$2}' | cut -d '/' -f 1 | head -n 1)
 
+    chmod u+x,u-w,g-rwx,o-rwx ${APPDIR}/${APP_NAME} >/dev/null 2>&1
+    chmod u+x,u-w,g-rwx,o-rwx ${APPDIR}/${APPCTRL}  >/dev/null 2>&1
+
     local TASKS
+    local STR
     local STATUS="STOP"
-    chmod +x ${APPDIR}/${APP_NAME} >/dev/null 2>&1
-    chmod +x ${APPDIR}/${APPCTRL}  >/dev/null 2>&1
-    STR=$(${APPDIR}/${APPCTRL} status 2>/dev/null)
+
+    STR=$(cd "${APPDIR}" && ./${APPCTRL} status 2>/dev/null)
     if [ ! -z "${STR}" ]; then
         STATUS="RUN"
-        TASKS=$(echo "$STR" | sed ':a;N;$!ba;s/\n/<br>/g')
+        TASKS=$(echo "${STR}" | sed ':a;N;$!ba;s/\n/<br>/g')
     fi
 
     echo "Content-type: application/json"
@@ -1145,6 +1149,11 @@ if echo "$QUERY_STRING" | grep -q "api_set_bbi_mode"; then
         echo "ERR_WRONG_MODE"
         exit 0
     fi
+
+    ${ATLAS_DIR}/${APPCTRL} stop >/dev/null 2>&1
+    ${SARA2_DIR}/${APPCTRL} stop >/dev/null 2>&1
+    ${APS_DIR}/${APPCTRL} stop >/dev/null 2>&1
+
     echo "Content-Type: text/plain"
     echo ""
     echo "SUCCESS"
