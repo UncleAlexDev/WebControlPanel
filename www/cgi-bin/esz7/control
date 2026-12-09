@@ -11,9 +11,10 @@ cat ${SCRIPTDIR}/page.html
 
 cat << EOF
 <script>
-const MODE_TITLE = '${MODE_TITLE}';
+const MODE = '${MODE}';
+const MODE_NAME = '${MODE_NAME}';
+const DEV_NAME = '${DEV_NAME}';
 const WCPVER_TITLE = '${WCPVER_TITLE}';
-//const STATUSFNAME = '${STATUSFNAME}';
 </script>
 EOF
 

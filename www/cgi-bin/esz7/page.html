@@ -1,12 +1,12 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <title id='title'>ББИ</title>
+  <title>BBI-II</title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <script src="/sha256.min.js"></script>
 
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background-color: #fff; color: #333; }
     .container { display: flex; gap: 30px; }
-    .sidebar { width: 160px; border-right: 1px solid #eee; padding-right: 10px; flex-shrink: 0; }
+    .sidebar { width: 200px; border-right: 1px solid #eee; padding-right: 10px; flex-shrink: 0; }
     .sidebar a { display: block; padding: 10px 12px; color: #007bff; text-decoration: none; margin-bottom: 6px; border-radius: 4px; }
     .sidebar a:hover, .sidebar a.active { background-color: #e0e0e0; font-weight: bold; }
     .main-content { flex: 1; min-width: 0; }
@@ -37,6 +37,14 @@
     .sidebar .submenu-item { display: block; padding-left: 40px; font-size: 0.9em; position: relative; }
     .sidebar .submenu-item::before { content: "•"; position: absolute; left: 25px; color: #888; }
     .sidebar .submenu-item.active::before { color: #fff;}
+
+    .submenu-wrapper {
+        display: block;
+        overflow: hidden;
+    }
+    .menu-title:hover {
+        color: #495057;
+    }
 
     .updates-page-container {
         display: flex !important;
@@ -334,8 +342,10 @@
   </a>
 
   <div style="display: flex; flex-direction: column; gap: 4px;">
-    <div style="display: flex; flex-direction: row; align-items: center;">
-        <span id='lbl_mode' style="font-size: 1.6em; font-weight: bold; color: #212529; line-height: 1.2;">АТЛАС</span>
+    <div style="display: flex; flex-direction: row; align-items: center; grid-template-columns: 100px 100px 1fr;">
+        <span id='dev_name'  style="font-size: 1.6em; font-weight: bold; color: #212529; line-height: 1.2;">BBI-II</span>
+        <span id='blank'     style="font-size: 1.6em; line-height: 1.2;">&nbsp;</span>
+        <span id='mode_name' style="font-size: 1.6em; font-weight: bold; color: #212529; line-height: 1.2;">[---]</span>
         <div class='value-display-bold' id='lbl_status2' style="
             width: 100px; 
             margin-left: 50px; 
@@ -388,25 +398,32 @@
     <div class="menu-group">
         <span id="menu_config" class="menu-title">Конфигурация</span>
         <a href="#" id="menu_atlascfg" onclick="switchView('atlascfg')" class="submenu-item">Атлас</a>
-        <a href="#" id="menu_adccfg"   onclick="switchView('adccfg')"   class="submenu-item">АЦП</a>
+        <a href="#" id="menu_sara2cfg" onclick="switchView('sara2cfg')" class="submenu-item">Sara-2</a>
+        <a href="#" id="menu_apscfg"   onclick="switchView('apscfg')"   class="submenu-item">SIU</a>
         <a href="#" id="menu_witscfg"  onclick="switchView('witscfg')"  class="submenu-item">Wits</a>
+        <a href="#" id="menu_adccfg"   onclick="switchView('adccfg')"   class="submenu-item">АЦП</a>
     </div>
     <div class="menu-group">
-        <span id="menu_syscfg" class="menu-title">Системные настройки</span>
-        <a href="#" id="menu_services" onclick="switchView('services')" class="submenu-item">Службы</a>
-        <a href="#" id="menu_network"  onclick="switchView('network')"  class="submenu-item">Сеть</a>
-        <a href="#" id="menu_misc"     onclick="switchView('misc')"     class="submenu-item">Разное</a>
-        <a href="#" id="menu_reboot"   onclick="switchView('reboot')"   class="submenu-item">Перезапуск</a>
+        <span id="menu_syscfg" class="menu-title" onclick="toggleMenuCollapse()" style="cursor: pointer; user-select: none;">
+            Системные настройки <span id="menu_arrow" style="font-size: 0.8em; margin-left: 5px;">►</span>
+        </span>
+        
+        <div id="syscfg_submenu" class="submenu-wrapper" style="display: none;">
+            <a href="#" id="menu_services" onclick="switchView('services')" class="submenu-item">Службы</a>
+            <a href="#" id="menu_network"  onclick="switchView('network')"  class="submenu-item">Сеть</a>
+            <a href="#" id="menu_misc"     onclick="switchView('misc')"     class="submenu-item">Серийный Номер</a>
+            <a href="#" id="menu_bbimode"  onclick="switchView('bbimode')"  class="submenu-item">Тип устройства</a>
+            <a href="#" id="menu_reboot"   onclick="switchView('reboot')"   class="submenu-item">Перезапуск</a>
+            <a href="#" id="menu_updates"  onclick="switchView('updates')"  class="submenu-item">Обновления</a>
+        </div>
     </div>
-    <a href="#" id="menu_updates"   onclick="switchView('updates')">Обновления</a>
   </div>
 
   <!-- Контентные страницы -->
   <div class='main-content'>
 
     <!-- Страница 1: СТАТУС СИСТЕМЫ -->
-    <div id="view_status" class="page-view">
-
+    <div id="view_status" class="page-view" style="display: none;">
       <div class='value-row'><div class='value-label'>Серийный Номер</div><div class='value-display' id='lbl_serial'>...</div></div>
 
       <div class='value-row' style="margin-top: 10px; margin-bottom: 10px;">
@@ -421,19 +438,19 @@
         <div class='value-display' id='lbl_time'>...<br>&nbsp;</div>
 <!---        <button class='sync-btn' onclick='syncTime(this)'>Синхронизировать</button>
 --->
-             <button class="sync-btn" onclick="syncTime(this)" title="Синхронизировать время">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="6" />
-    <polyline points="12 9 12 12 14 12" />
-    <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
-  </svg>
-</button>
+        <button class="sync-btn" onclick="syncTime(this)" title="Синхронизировать время">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="6" />
+            <polyline points="12 9 12 12 14 12" />
+            <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
+        </svg>
+        </button>
 
       </div>
  
       <div class='value-row'>
         <div class='value-label'>Время работы</div>
-        <div class='value-display' id='lbl_uptime'>...</div>
+        <div class='value-display' id='lbl_sysuptime'>...</div>
       </div>
 
       <div class='value-row'><div class='value-label'>Версия ПО</div>
@@ -452,30 +469,11 @@
       </div>
     </div>
 
-    <!-- Страница 2: ВКЛАДКА КОНФИГУРАЦИИ -->
+    <!-- ВКЛАДКА КОНФИГУРАЦИИ АТЛАС -->
     <div id="view_atlascfg" class="page-view" style="display: none;">
-
-      <!-- Страница 2.1 ПРОСМОТР КОНФИГ. ФАЙЛА -->
-      <div id="sub_atlascfg_show">
-        <div class='panel-title' style='display: flex; align-items: baseline; gap: 10px; text-align: left;'>
-          <a href="#" onclick="toggleConfigMode('edit')" style='text-decoration: none; color: #007bff;'>[назад]</a>
-        </div>
-        <br>
-        <div class='config-container'>
-          <div class='display-config' style="flex: 7;">
-            <h3 id="lbl_cfg_name">...</h3>
-            <pre id="file_config">Загрузка файла конфигурации...</pre>
-          </div>
-        </div>
-      </div>
-
-      <!-- Страница 2.2: ФОРМА РЕДАКТИРОВАНИЯ КОНФИГУРАЦИИ -->
-      <div id="sub_atlascfg_edit" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
-
-          <!-- ФОРМА РЕДАКТИРОВАНИЯ ПАРАМЕТРОВ АТЛАС -->
-          <form id="configFormAtlas" onsubmit="saveConfig(event)" style='margin: 0;'>
-           <div style='display: grid; grid-template-columns: 150px 280px 1fr; gap: 6px 15px; align-items: center;'>
+        <form id="configFormAtlas" onsubmit="saveAtlasConfig(event)" style='margin: 0;'>
+          <div style='display: grid; grid-template-columns: 150px 290px 1fr; gap: 6px 15px; align-items: center;'>
 
              <label style='font-weight: bold;' for='input_host1'>Адрес назначения #1</label>
              <input type='text' id='input_host1' name='host1' placeholder='xxx.xxx.xxx.xxx' />
@@ -526,23 +524,57 @@
                <option value="2" selected>ver: 2 [два датчика давления, ch4, вес]</option>
              </select>
              <span style='color: #666; font-size:0.9em;'>Версия протокола передачи данных</span>
-           </div>
 
-           <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
+             <input type='hidden' id='input_channels' name='channels' />
+          </div>
+
+          <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
              <button type='submit' id="btn_atlascfg_submit" class='btn-save btn-success'
                style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
              > Сохранить изменения </button>
              <button type='button' id="btn_atlascfg_cancel" class='btn-save btn-secondary'
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-               onclick='loadAndParseConfigToInputs()'
+               onclick='loadAtlasConfig()'
              > Отмена </button>
-            <a href="#" onclick="toggleConfigMode('show')" style='text-decoration: none; color: #007bff; margin-left: auto; align-self: center;'>[файл]</a>
-           </div>
-          </form>
+          </div>
 
-          <!-- ФОРМА РЕДАКТИРОВАНИЯ ПАРАМЕТРОВ SIU -->
-          <form id="configFormSIU" onsubmit="saveConfig(event)" style='margin: 0; display: none;'>
-           <div style='display: grid; grid-template-columns: 140px 140px 1fr; gap: 6px 15px; align-items: center;'>
+        </form>
+        </div> 
+    </div>
+
+    <!-- Страница: ВКЛАДКА КОНФИГУРАЦИИ SARA2 -->
+    <div id="view_sara2cfg" class="page-view" style="display: none;">
+        <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+        <form id="configFormSara2" onsubmit="saveSara2Config(event)" style='margin: 0;'>
+          <div style='display: grid; grid-template-columns: 150px 280px 1fr; gap: 6px 15px; align-items: center;'>
+             <label style='font-weight: bold;' for='input_ServerPort'>Порт подключения</label>
+             <input type='text' id='input_ServerPort' name='ServerPort' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
+             <span style='color: #666; font-size:0.9em;'>Порт подключения к системе (13672)</span>
+
+             <label style='font-weight: bold;' for='input_BroadcastPort'>Широковещательный порт</label>
+             <input type='text' id='input_BroadcastPort' name='BroadcastPort' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
+             <span style='color: #666; font-size:0.9em;'>Broadcast порт (13678)</span>
+          </div>
+
+          <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
+             <button type='submit' id="btn_sara2cfg_submit" class='btn-save btn-success'
+               style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+             > Сохранить изменения </button>
+             <button type='button' id="btn_sara2cfg_cancel" class='btn-save btn-secondary'
+               style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+               onclick='loadSara2Config()'
+             > Отмена </button>
+          </div>
+
+        </form>
+        </div> 
+    </div>
+
+    <!-- ВКЛАДКА КОНФИГУРАЦИИ APS -->
+    <div id="view_apscfg" class="page-view" style="display: none;">
+        <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+        <form id="configFormAPS" onsubmit="saveAPSConfig(event)" style='margin: 0;'>
+           <div style='display: grid; grid-template-columns: 140px 200px 1fr; gap: 6px 15px; align-items: center;'>
 
              <label style='font-weight: bold; font-size: 0.9em;'>ADS Command Port</label>
              <input type='text' id='input_ads_cmd_port' name='ads_cmd_port' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
@@ -574,50 +606,47 @@
 
              <div style='grid-column: span 3; border-top: 1px dashed #ddd; margin: 3px 0;'></div>
 
-             <label style='font-weight: bold; font-size: 0.9em;'>WITS Network Port</label>
-             <input type='text' id='input_wits_port' name='wits_port' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
-             <span style='color: #666; font-size:0.9em;'>Сетевой порт WITS (suggested 5005)</span>
-
-             <div style='grid-column: span 3; border-top: 1px dashed #ddd; margin: 3px 0;'></div>
-
              <label style='font-weight: bold; font-size: 0.9em;'>System Units</label>
-             <select id='input_SystemUnits' name='SystemUnits'>
+             <select id='input_systemunits' name='systemunits'>
                <option value="M">M (Metric)</option>
                <option value="E" selected>E (English)</option>
              </select>
              <span style='color: #444; font-size:0.9em;'>Метрическая (M) или Английская (E) система</span>
 
              <label style='font-weight: bold; font-size: 0.9em;'>Decimal Delimiter</label>
-             <select id='input_Decimal' name='Decimal'>
+             <select id='input_decimal' name='decimal'>
                <option value="dot" selected>dot (.) Точка</option>
                <option value="comma">comma (,) Запятая</option>
              </select>
              <span style='color: #444; font-size:0.9em;'>Разделитель десятичных знаков</span>
+
+             <label style='font-weight: bold; font-size: 0.9em;'>Channels</label>
+             <input type='text' id='input_channels' name='channels' value='0' />
+             <span style='color: #666; font-size:0.9em;'>format: 1,2,3,4 (any numbers of 1-4)</span>
            </div>
+
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='submit' id="btn_siucfg_submit" class='btn-save btn-success'
+             <button type='submit' id="btn_apscfg_submit" class='btn-save btn-success'
                style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
              > Сохранить изменения </button>
-             <button type='button' id="btn_siucfg_cancel" class='btn-save btn-secondary' 
+             <button type='button' id="btn_apscfg_cancel" class='btn-save btn-secondary' 
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-               onclick='loadAndParseConfigToInputs()'
+               onclick='loadAPSConfig()'
              > Отмена </button>
            </div>
-          </form>
-        </div> 
-      </div>
-    </div>
 
-    <!-- Страница 3: ВКЛАДКА Wits Config -->
+        </form>
+        </div>
+    </div> 
+
+    <!-- ВКЛАДКА Wits Config -->
     <div id="view_witscfg" class="page-view" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 480px;'>
-          <form id="configWits" onsubmit="saveWitsConfig(event)" style='margin: 0;'>
+        <form id="configFormWits" onsubmit="saveWitsConfig(event)" style='margin: 0;'>
            <div style='display: grid; grid-template-columns: 180px 1fr; gap: 6px 15px; align-items: center;'>
 
              <label style='font-weight: bold; font-size:0.9em;' for='input_port'>Wits порт</label>
              <input type='text' id='input_port' name='port' />
-<!--             <input type='text' id='input_wits_port' name='wits_port' inputmode='numeric' oninput="this.value = this.value.replace(/[^0-9]/g, '');" />
--->
 
              <span style="grid-column: span 2; border-bottom: 2px dashed #ccc; margin: 15px 0; font-weight: bold;">Wits запись №1</span>
 
@@ -656,6 +685,7 @@
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
                onclick='loadWitsConfig()'> Отмена </button>
            </div>
+
           </form>
         </div>
     </div>
@@ -663,13 +693,14 @@
     <!-- Страница 3.2: ВКЛАДКА АЦП Конфиг -->
     <div id="view_adccfg" class="page-view" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
-          <form id="configADC" onsubmit="saveADCConfig(event)" style='margin: 0;'>
+          <form id="configFormADC" onsubmit="saveADCConfig(event)" style='margin: 0;'>
            <div style='display: grid; grid-template-columns: 190px max-content; gap: 6px 15px; align-items: center;'>
              <label style='font-weight: bold;' for='input_ref'>Опорное напряжение</label>
              <input type='text' id='input_ref' name='ref'/>
 
              <label style=''>Коэффициент масштабирования: </label>
-             <span id='adc_scale' style='color: #666;'>&nbsp;</span>
+            <!-- <span id='scale' name='scale' style='color: #666;'>&nbsp;</span> -->
+             <input type='text' id='input_scale' name='scale' readonly />
            </div>
 
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
@@ -687,9 +718,7 @@
     <!-- Страница: НАСТРОЙКИ СЕТИ -->
     <div id="view_network" class="page-view" style="display: none;">
       <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
-
-        <!-- ФОРМА РЕДАКТИРОВАНИЯ НАСТРОЕК СЕТИ -->
-        <form id="configFormNetwork" onsubmit="saveNetworkConfig(event)" style='margin: 0;'>
+      <form id="configFormNetwork" onsubmit="saveNetworkConfig(event)" style='margin: 0;'>
           <div style='display: grid; grid-template-columns: 150px 280px 1fr; gap: 6px 15px; align-items: center;'>
             <!-- IP-адрес -->
             <label style='font-weight: bold;' for='input_net_ip'>IP-адрес</label>
@@ -735,56 +764,54 @@
               onclick='loadNetworkConfig()'
             > Отмена </button>
           </div>
-        </form>
+      </form>
       </div>
     </div>
 
     <!-- Страница: ЗАПУСК СЛУЖБ -->
     <div id="view_services" class="page-view" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
+        <form id="configFormSysServices" onsubmit="saveSystemServices(event)" style='margin: 0;'>
+            <div style='display: grid; grid-template-columns: max-content 1fr; gap: 6px 15px; align-items: center;'>
 
-            <form id="sysServicesForm" onsubmit="saveSystemServices(event)" style='margin: 0;'>
-                <div style='display: grid; grid-template-columns: max-content 1fr; gap: 6px 15px; align-items: center;'>
+                <label style='font-weight: bold;'>SSH Service</label>
+                <select name="ssh" id="input_ssh" style="width: max-content; padding-right: 50px;">
+                    <option value="yes">yes</option>
+                    <option value="no">no</option>
+                </select>
 
-                    <label style='font-weight: bold;'>SSH Service</label>
-                    <select name="ssh" id="input_ssh" style="width: max-content; padding-right: 50px;">
-                        <option value="yes">yes</option>
-                        <option value="no">no</option>
-                    </select>
+                <label style='font-weight: bold;'>FTP Service</label>
+                <select name="ftp" id="input_ftp" style="width: max-content; padding-right: 50px;">
+                    <option value="yes">yes</option>
+                    <option value="no">no</option>
+                </select>
 
-                    <label style='font-weight: bold;'>FTP Service</label>
-                    <select name="ftp" id="input_ftp" style="width: max-content; padding-right: 50px;">
-                        <option value="yes">yes</option>
-                        <option value="no">no</option>
-                    </select>
-
-                    <label style='font-weight: bold;'>HTTP Service</label>
-                    <select name="http" id="input_http" style="width: max-content; padding-right: 50px;">
-                        <option value="yes">yes</option>
-                        <option value="no">no</option>
-                    </select>
-                    <div></div>
-                    <div style="margin-top: 5px; display: flex; gap: 10px;">
-                      <button type="submit" id="btn_services_submit" class="btn-save btn-success"
-                        style="background-color: #28a745; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-                      >Сохранить изменения</button>
-                      <button type="button" id="btn_services_cancel" class="btn-save btn-secondary"
-                        style="background-color: #6c757d; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
-                        onclick='loadSystemServices()'
-                      > Отмена </button>
-                    </div>
+                <label style='font-weight: bold;'>HTTP Service</label>
+                <select name="http" id="input_http" style="width: max-content; padding-right: 50px;">
+                    <option value="yes">yes</option>
+                    <option value="no">no</option>
+                </select>
+                <div></div>
+                <div style="margin-top: 5px; display: flex; gap: 10px;">
+                  <button type="submit" id="btn_services_submit" class="btn-save btn-success"
+                    style="background-color: #28a745; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+                  >Сохранить изменения</button>
+                  <button type="button" id="btn_services_cancel" class="btn-save btn-secondary"
+                    style="background-color: #6c757d; color: white; border: none; padding: 8px 20px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+                    onclick='loadSystemServices()'
+                  > Отмена </button>
                 </div>
-            </form>
+            </div>
+        </form>
         </div>
     </div>
 
     <!-- Страница: РАЗНОЕ -->
     <div id="view_misc" class="page-view" style="display: none;">
       <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
-
-        <form id="sysMiscForm" onsubmit="saveMiscConfig(event)" style='margin: 0;'>
+      <form id="configFormSerialNo" onsubmit="saveMiscConfig(event)" style='margin: 0;'>
           <div style='display: grid; grid-template-columns: max-content 1fr; gap: 6px 15px; align-items: center;'>
-            <label style='font-weight: bold;' for='input_serno'>Serail No</label>
+            <label style='font-weight: bold;' for='input_serno'>Serial No</label>
             <input type='text' id='input_serno' name='serno' />
 
             <label style='font-weight: bold;' for='input_lang'>Language</label>
@@ -801,7 +828,35 @@
               onclick='loadMiscConfig()'
             > Отмена </button>
           </div>
-        </form>
+      </form>
+      </div>
+    </div>
+
+    <!-- Страница: Смена типа устройства -->
+    <div id="view_bbimode" class="page-view" style="display: none;">
+      <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 200px;'>
+      <form id="configFormBBIMode" onsubmit="setBBIMode(event)" style='margin: 0;'>
+          <div style='display: grid; grid-template-columns: 1fr; gap: 6px 15px; align-items: center;'>
+
+             <label style='font-weight: bold; font-size: 0.9em;'>Тип устройства</label>
+             <select id='id_bbimode' name='bbimode'>
+               <option value="ATLAS" selected>Атлас</option>
+               <option value="SARA2">Sara-2</option>
+               <option value="APS">APS</option>
+             </select>
+          </div>
+
+          <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px;'>
+            <button type='submit' id="btn_bbimode_submit" class='btn-save btn-success'
+              style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+            > Сохранить изменения </button>
+        
+            <button type='button' id="btn_bbimode_cancel" class='btn-save btn-secondary'
+              style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
+              onclick='loadBBIMode()'
+            > Отмена </button>
+          </div>
+      </form>
       </div>
     </div>
 
@@ -829,7 +884,7 @@
         <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 130px 300px max-content; gap: 10px 20px; align-items: center;'>
 
             <span style='font-weight:bold;'>Время работы ПО</span>
-            <div id='fld_uptime2' style='grid-column: span 3; padding: 2px 0; font-weight: bold;'>&nbsp;</div>
+            <div id='fld_appuptime' style='grid-column: span 3; padding: 2px 0; font-weight: bold;'>&nbsp;</div>
 
             <span style='font-weight:bold;'>Канал №1 <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
             <div id="fld_ch1avrgv" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
@@ -898,7 +953,7 @@
         </div>
     </div>
 
-    <!-- Страница 7. ОБНОВЛЕНИЯ -->
+    <!-- Страница: ОБНОВЛЕНИЯ -->
     <div id="view_updates" class="page-view" style="display: none;">
       <div class="updates-page-container">
         <div class="updates-card">
@@ -922,7 +977,7 @@
           </div>
 
            <div style='display: flex; gap: 10px; margin-top: 10px; border-top: 1px solid #ccc; padding-top: 10px; padding-left: 135px;'>
-              <span style="font-weight: bold; margin-left: auto;"> После обновлений необходимо перезапустить устройство </span>
+              <span style="font-weight: bold; margin-left: auto;"> После обновления необходимо перезапустить устройство </span>
            </div>
 
         </div>

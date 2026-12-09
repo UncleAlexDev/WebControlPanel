@@ -5,15 +5,51 @@ let refreshSystemStatusInterval = null;
 let refreshProtocolInterval = null;
 let currentMode = "ATLAS";
 
+function message_no_answer(err)
+{
+    msg = "Нет ответа";
+    console.error("AJAX: No answer: ", err);
+    message(msg + "\n[" + err.message + "]", 'error', 15000);
+}
+
+function check_500_status(status)
+{
+    if (!status) return 0;
+    const arr = status.trim().split(/\s+/);
+    const code = arr[0];
+    if (code === 'ERR_500') {
+        let mess = '';
+        let idx = 1;
+        while(arr[idx]) {
+            mess += arr[idx] + ' ';
+            idx++;
+        }
+        if (!mess) mess = code;
+        message("Системная ошибка\n\n[" + mess.trim() + "]", 'error');
+        console.error(mess);
+        return 0;
+    } 
+    return code;
+}
+
+function settings_updated(result)
+{
+    const code = check_500_status(result);
+    if (code == 0) {
+        return 0;
+    }
+    if (code === 'SUCCESS') {
+        message("Настройки обновлены", "info");
+        return 1;
+    }
+    message("Ошибка при сохранении настроек\n\n[" + result + "]", 'error');
+    return 0;
+}
+
 function switchView(viewName)
 {
     document.querySelectorAll('.page-view').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.sidebar a').forEach(el => el.classList.remove('active'));
-
-    const witsCfgMenu = document.getElementById('menu_witscfg');
-    if (witsCfgMenu) {
-        witsCfgMenu.style.display = 'block';
-    }
 
     let el = document.getElementById('view_' + viewName);
     if (el) {
@@ -38,7 +74,11 @@ function switchView(viewName)
         loadStatus();
         refreshStatusInterval = setInterval(loadStatus, 5000);
     } else if (viewName === 'atlascfg') {
-        toggleConfigMode('edit');
+        loadAtlasConfig();
+    } else if (viewName === 'sara2cfg') {
+        loadSara2Config();
+    } else if (viewName === 'apscfg') {
+        loadAPSConfig();
     } else if (viewName === 'adccfg') {
         loadADCConfig();
     } else if (viewName === 'witscfg') {
@@ -49,6 +89,8 @@ function switchView(viewName)
         loadSystemServices();
     } else if (viewName === 'misc') {
         loadMiscConfig();
+    } else if (viewName === 'bbimode') {
+        loadBBIMode();
     } else if (viewName === 'telemetry') {
         loadTelemetry();
         refreshTelemetryInterval = setInterval(loadTelemetry, 1000);
@@ -57,33 +99,25 @@ function switchView(viewName)
         refreshProtocolInterval = setInterval(loadProtocol, 10000);
     } else if (viewName === 'updates') {
         loadVersions();
-    } else if (viewName === 'rebot') {
+    } else if (viewName === 'reboot') {
         ;
     } else {
         console.info('505: unregistered view name: ' + viewName);
     }
 }
 
-function toggleConfigMode(mode)
+function toggleMenuCollapse()
 {
-      if (mode === 'edit') {
-          document.getElementById('sub_atlascfg_show').style.display = 'none';
-
-          if (currentMode === 'ATLAS') {
-              document.getElementById('configFormAtlas').style.display = 'block';
-              document.getElementById('configFormSIU').style.display = 'none';
-          } else {
-              document.getElementById('configFormSIU').style.display = 'block';
-              document.getElementById('configFormAtlas').style.display = 'none';
-          }
-
-          document.getElementById('sub_atlascfg_edit').style.display = 'block';
-          loadAndParseConfigToInputs();
-      } else {
-          document.getElementById('sub_atlascfg_edit').style.display = 'none';
-          document.getElementById('sub_atlascfg_show').style.display = 'block';
-          loadConfigFiles();
-      }
+    const submenu = document.getElementById('syscfg_submenu');
+    const arrow = document.getElementById('menu_arrow');
+    
+    if (submenu.style.display === 'none') {
+        submenu.style.display = 'block';
+        arrow.innerText = '▼';
+    } else {
+        submenu.style.display = 'none';
+        arrow.innerText = '►';
+    }
 }
 
 function triggerAction(actionUrl) {
@@ -123,21 +157,21 @@ function triggerAction(actionUrl) {
       fetch('?' + actionUrl)
           .then(response => response.text())
           .then(result => {
-              const status = result.trim();
-              if (status === 'REBOOTING') {
-                  style="background: #fff3cd; color: #856404; border: 1px solid #ffeeba;"
-                  message("Система уходит в перезагрузку\n\nСтраница обновится автоматически\nчерез 30 секунд", "info", 35000, style);
-                  setTimeout(() => window.location.reload(), 25000);
-              } else if (status === 'ERR_500') {
-                  message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-              } else {
-                  loadStatus();
-              }
+                const ok = check_500_status(result)
+                if (!ok) return;
+                if (ok === 'REBOOTING') {
+                    let waiting_sec = 30
+                    let waiting_ms = waiting_sec * 1000;
+                    style="background: #fff3cd; color: #856404; border: 1px solid #ffeeba;"
+                    message("Система уходит в перезагрузку\n\nСтраница обновится автоматически\nчерез " +
+                        waiting_sec + " секунд", "info", waiting_ms, style);
+                    setTimeout(() => window.location.reload(), waiting_ms);
+                } else {
+                    loadStatus();
+                }
           })
          .catch(err => {
-             msg = "Нет ответа...";
-             console.error("AJAX: " + msg + ": ", err);
-             message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
          })
 }
 
@@ -152,20 +186,30 @@ function loadStatus()
         })
         .then(data => {
             currentMode = data.mode;
-            document.getElementById('lbl_time').innerHTML   = data.time;
-            document.getElementById('lbl_uptime').innerText = data.uptime;
-            document.getElementById('lbl_serial').innerText = data.serial;
-            document.getElementById('lbl_ip').innerText     = data.ipadr;
-            document.getElementById('lbl_app').innerText    = data.appver;
-            document.getElementById('lbl_system').innerHTML = data.system + '<br>' + data.osname;
-            document.getElementById('lbl_fmwver').innerHTML = data.fmwver;
-            document.getElementById('lbl_tasks').innerHTML  = data.tasks || "Нет активных процессов";
-            document.getElementById('lbl_cfg_name').innerText = data.cfgname || '---';
-            document.getElementById('lbl_systemip').innerText = 'IP: ' + data.ipadr;
+            document.getElementById('lbl_time'     ).innerHTML = data.time;
+            document.getElementById('lbl_sysuptime').innerText = data.sysuptime;
+            document.getElementById('lbl_serial'   ).innerText = data.serial;
+            document.getElementById('lbl_ip'       ).innerText = data.ipadr;
+            document.getElementById('lbl_system'   ).innerHTML = data.system + '<br>' + data.osname;
+            document.getElementById('lbl_fmwver'   ).innerHTML = data.fmwver;
+            document.getElementById('lbl_tasks'    ).innerHTML = data.tasks || "Нет активных процессов";
+            document.getElementById('lbl_systemip' ).innerText = 'IP: ' + data.ipadr;
+
+            let allver;
+            if (data.app1ver.length > 0) {
+                allver = data.app1ver;
+            }
+            if (data.app2ver.length > 0) {
+                allver += "<br>" + data.app2ver;
+            }
+            if (data.app3ver.length > 0) {
+                allver += "<br>" + data.app3ver;
+            }
+            document.getElementById('lbl_app').innerHTML = allver;
 
             const btnStartRestart = document.getElementById('btn_start_restart');
             const el = document.getElementById('lbl_status');
-            el.innerText = data.status;
+            el.innerText = data.status.trim();
             if (data.status === 'RUN') {
                 el.style.backgroundColor = '#e2f0d9';
                 el.style.color = '#155724';
@@ -183,6 +227,11 @@ function loadStatus()
                 btnStartRestart.style.backgroundColor = '#007bff'; /* стандартный синий цвет */
                 btnStartRestart.style.borderColor = '#0069d9';
             }
+
+            const status = data.status ? ' ' + data.status.trim() : '';
+            const title = document.title.replace(/^\[(\d+)[^\]]*\]/, `[$1${status}]`);
+            document.title = title;
+
 
             const el2 = document.getElementById('lbl_status2');
             if (el2) {
@@ -203,13 +252,13 @@ function loadStatus()
                 if (!ip_addr) {
                     continue;
                 }
-                const port1 = arr[1] ? arr[1].trim() : '';
-                if (port1) {
+                const port1 = arr[1] ? arr[1].trim() : '0';
+                if (port1 && port1 != 0) {
                     send_error = arr[2].trim() ? true : false;
                     if (send_error) break;
                 }
-                const port2 = arr[3] ? arr[3].trim() : '';
-                if (port2) {
+                const port2 = arr[3] ? arr[3].trim() : '0';
+                if (port2 && port2 != 0) {
                     send_error = arr[4].trim() ? true : false;
                     if (send_error) break;
                 }
@@ -217,9 +266,7 @@ function loadStatus()
             document.getElementById('lbl_error2').style.display = send_error ? 'block' : 'none';
       })
       .catch(err => {
-          msg = "Нет ответа...";
-          console.error("AJAX: " + msg + ": ", err);
-          message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
       })
 }
 
@@ -238,7 +285,7 @@ function loadVersions()
     fetch("?action=api_get_versions")
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\n" + response.status);
             }
             return response.json();
         })
@@ -265,7 +312,7 @@ function loadNetworkConfig() {
     fetch('?api_get_network')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\n" + response.status);
             }
             return response.json();
         })
@@ -275,7 +322,7 @@ function loadNetworkConfig() {
             if (mac.startsWith(MAC_PREFIX)) {
                 document.getElementById('input_net_mac').value = mac.slice(MAC_PREFIX.length);
             } else {
-                message("Некорректный MAC-адрес устройства\nРазрешены только устройства Xilinx (префикс 00:0a:35)\n", "error", 10000);
+                message("Некорректный MAC-адрес устройства\nРазрешены только устройства Xilinx (префикс 00:0a:35)\n", 'error', 10000);
                 document.getElementById('input_net_mac').value = "";
             }
     
@@ -284,9 +331,7 @@ function loadNetworkConfig() {
             document.getElementById('input_net_gateway').value = data.gw || "";
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
@@ -300,7 +345,7 @@ function saveNetworkConfig(event)
 
     const mac_field = document.getElementById('input_net_mac').value.trim();
     if (mac_field.length < 8) {
-        message("MAC-адрес не заполнен полностью", "error", 5000);
+        message("MAC-адрес не заполнен полностью", 'error', 5000);
         return;
     }
     const mac = "00:0a:35:" + mac_field;
@@ -324,19 +369,10 @@ function saveNetworkConfig(event)
     })
     .then(response => response.text())
     .then(result => {
-        const status = result.trim();
-        if (status === 'SUCCESS') {
-            message("Системные настройки обновлены", "info");
-        } else if (status === 'ERR_500') {
-            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-        } else {
-            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
-        }
+        settings_updated(result);
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
     })
     .finally(() => {
         if (submitBtn) {
@@ -364,9 +400,7 @@ function loadSystemServices()
             document.getElementById('input_http').value = data.http || '—';
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
@@ -374,7 +408,7 @@ function saveSystemServices(event)
 {
     event.preventDefault();
 
-    const form = document.getElementById('sysServicesForm');
+    const form = document.getElementById('configFormSysServices');
     const submitBtn = form.querySelector('button[type="submit"]');
     const cancelBtn = document.getElementById('btn_services_cancel');
 
@@ -396,19 +430,10 @@ function saveSystemServices(event)
     })
     .then(response => response.text())
     .then(result => {
-        const status = result.trim();
-        if (status === 'SUCCESS') {
-            message("Системные настройки обновлены", "info");
-        } else if (status === 'ERR_500') {
-            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-        } else {
-            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
-        }
+        settings_updated(result);
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
     })
     .finally(() => {
         if (submitBtn) {
@@ -435,9 +460,7 @@ function loadMiscConfig()
             document.getElementById('input_lang').value  = data.lang  || '—';
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
@@ -445,7 +468,7 @@ function saveMiscConfig(event)
 {
     event.preventDefault();
 
-    const form = document.getElementById('sysMiscForm');
+    const form = document.getElementById('configFormSerialNo');
     const submitBtn = form.querySelector('button[type="submit"]');
     const cancelBtn = document.getElementById('btn_misc_cancel');
 
@@ -467,19 +490,10 @@ function saveMiscConfig(event)
     })
     .then(response => response.text())
     .then(result => {
-        const status = result.trim();
-        if (status === 'SUCCESS') {
-            message("Системные настройки обновлены", "info");
-        } else if (status === 'ERR_500') {
-            message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-        } else {
-            message("Ошибка при сохранении системных настроек\n\n[" + status + "]", "error");
-        }
+        settings_updated(result);
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
     })
     .finally(() => {
         if (submitBtn) {
@@ -492,20 +506,6 @@ function saveMiscConfig(event)
     });
 }
 
-function loadConfigFiles()
-{
-    fetch('?api_get_config_files')
-        .then(response => response.text())
-        .then(data => {
-            document.getElementById('file_config').innerText = data || '';
-        })
-        .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
-        })
-}
-
 function loadTelemetry()
 {
     fetch('?api_get_telemetry')
@@ -516,9 +516,9 @@ function loadTelemetry()
             return response.json();
         })
         .then(data => {
-            document.getElementById('fld_uptime2' ).innerHTML = data.uptime ? data.uptime   : "-";
-            document.getElementById('fld_enc1'    ).innerHTML = data.enc1   ? data.enc1     : "-";
-            document.getElementById('fld_enc2'    ).innerHTML = data.enc2   ? data.enc2     : "-";
+            document.getElementById('fld_appuptime').innerHTML = data.appuptime ? data.appuptime : "-";
+            document.getElementById('fld_enc1').innerHTML = data.enc1 ? data.enc1 : "-";
+            document.getElementById('fld_enc2').innerHTML = data.enc2 ? data.enc2 : "-";
 
             str1 = ["-", "-", "-", "-"];
             str2 = ["-", "-", "-", "-"];
@@ -576,7 +576,6 @@ function loadTelemetry()
                 if (raw) {
                     const arr = raw.split(';');
 
-                    //
                     const fill_field_func = (id, value, isError) => {
                         const field = document.getElementById(id);
                         if (field) {
@@ -585,25 +584,23 @@ function loadTelemetry()
                         }
                     };
 
-                    //
                     const parse_error_func = (ipaddr, port_idx, msg_idx) => {
                         const port = arr[port_idx] ? arr[port_idx].trim() : '';
                         const msg  = arr[msg_idx]  ? arr[msg_idx].trim()  : '';
 
                         if (!msg) {
-                            if (ipaddr) {
+                            if (ipaddr && port && port != 0) {
                                 return { text: `${port}:ok`, isError: false };
                             }
                             return { text: '', isError: false };
                         }
 
-                        if (port) {
+                        if (portport != 0) {
                             return { text: `${port}:${msg}`, isError: true };
                         }
                         return { text: msg, isError: true };
                     };
 
-                    //
                     const ip_addr = arr[0] || '';
                     const field = document.getElementById(`fld_addr${i}`);
                     if (field) {
@@ -621,22 +618,20 @@ function loadTelemetry()
 
         })
         .catch(err => {
-            document.getElementById('fld_uptime2' ).innerHTML = "-";
-            document.getElementById('fld_enc1'    ).innerHTML = "-";
-            document.getElementById('fld_enc2'    ).innerHTML = "-";
-            document.getElementById('fld_ch1avrgv').innerHTML = "-";
-            document.getElementById('fld_ch2avrgv').innerHTML = "-";
-            document.getElementById('fld_ch3avrgv').innerHTML = "-";
-            document.getElementById('fld_ch4avrgv').innerHTML = "-";
-            document.getElementById('fld_sentok'  ).innerHTML = "-";
-            document.getElementById('fld_senterr' ).innerHTML = "-";
-            document.getElementById('fld_witsok'  ).innerHTML = "-";
-            document.getElementById('fld_witserr' ).innerHTML = "-";
-            document.getElementById('fld_dptdelay').innerHTML = "-";
-            document.getElementById('fld_swapch12').innerHTML = "-";
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            document.getElementById('fld_appuptime').innerHTML = "-";
+            document.getElementById('fld_enc1'     ).innerHTML = "-";
+            document.getElementById('fld_enc2'     ).innerHTML = "-";
+            document.getElementById('fld_ch1avrgv' ).innerHTML = "-";
+            document.getElementById('fld_ch2avrgv' ).innerHTML = "-";
+            document.getElementById('fld_ch3avrgv' ).innerHTML = "-";
+            document.getElementById('fld_ch4avrgv' ).innerHTML = "-";
+            document.getElementById('fld_sentok'   ).innerHTML = "-";
+            document.getElementById('fld_senterr'  ).innerHTML = "-";
+            document.getElementById('fld_witsok'   ).innerHTML = "-";
+            document.getElementById('fld_witserr'  ).innerHTML = "-";
+            document.getElementById('fld_dptdelay' ).innerHTML = "-";
+            document.getElementById('fld_swapch12' ).innerHTML = "-";
+            message_no_answer(err);
         })
 }
 
@@ -645,7 +640,7 @@ function loadProtocol()
     fetch('?api_get_protocol')
         .then(response => {
             if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
+                throw new Error("Системная ошибка\n\n" + response.status);
             }
             return response.json();
         })
@@ -654,27 +649,28 @@ function loadProtocol()
             document.getElementById('log_file_content').innerText = data.content;
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
-function loadAndParseConfigToInputs()
+function loadAtlasConfig()
 {
-    fetch('?api_get_config_files')
+    fetch('?api_get_atlas_config')
         .then(response => response.text())
         .then(data => {
-            const lines = data.split('\n');
+            const form = document.getElementById('configFormAtlas');
+            if (!form) return;
 
-            /* Массив всех возможных полей для обнуления (включая SIU параметры) */
             const fields = ['host1','port11','port12','host2','port21','port22',
-                            'host3','port31','port32','proto_ver',
-                            'ads_cmd_port','ads_data_port','ss_cmd_port',
-                            'ss_dats_port','dtr_cmd_port',
-                            'dtr_data_port','SystemUnits','Decimal'];
-            fields.forEach(f => { document.getElementById('input_'+f).value = ''; });
+                            'host3','port31','port32','proto_ver', 'channels'];
+            fields.forEach(f => {
+                input = form.elements[f];
+                if (input) { 
+                    input.value = '';
+                }
+            });
 
+            const lines = data.split('\n');
             lines.forEach(line => {
                 let clean = line.trim();
                 if (clean.startsWith('#') || !clean.includes('=')) return;
@@ -682,24 +678,23 @@ function loadAndParseConfigToInputs()
                 let kv = clean.split('=');
                 let key = kv[0].trim();
                 let val = kv[1].split('#')[0].trim(); 
-                let input = document.getElementById('input_' + key);
-                if (input) input.value = val;
-
+                let input = form.elements[key];
+                if (input) { 
+                    input.value = val;
+                }
             });
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
-function saveConfig(event)
+function saveAtlasConfig(event)
 {
     event.preventDefault();
 
-    const activeFormId = (currentMode === 'ATLAS') ? 'configFormAtlas' : 'configFormSIU';
-    const form = document.getElementById(activeFormId);
+    const formId = 'configFormAtlas';
+    const form = document.getElementById(formId);
     if (!form) return;
 
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -715,29 +710,172 @@ function saveConfig(event)
         submitBtn.style.opacity = "0.74";
     }
 
-    const formData = new URLSearchParams(new FormData(document.getElementById(activeFormId)));
+    const formData = new URLSearchParams(new FormData(document.getElementById(formId)));
 
-    fetch('?api_save_config', {
+    fetch('?api_save_atlas_config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData.toString()
     })
     .then(response => response.text())
     .then(result => {
-      const status = result.trim();
-      if (status === 'SUCCESS') {
-          message("Конфигурация успешно сохранена", "info");
-          toggleConfigMode('edit');
-      } else if (status === 'ERR_500') {
-          message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-      } else {
-          message("Не удалось сохранить конфигурацию\n[" + status + "]", "error");
-      }
+        settings_updated(result);
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
+    })
+    .finally(() => {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml ? originalBtnHtml : "Сохранить изменения";
+        submitBtn.style.opacity = "1";
+        submitBtn.style.width = '';
+      }
+    });
+}
+
+function loadSara2Config()
+{
+    fetch('?api_get_sara2_config')
+        .then(response => response.text())
+        .then(data => {
+            const lines = data.split('\n');
+            const fields = ['ServerPort','BroadcastPort'];
+            fields.forEach(f => { document.getElementById('input_'+f).value = ''; });
+
+            lines.forEach(line => {
+                let clean = line.trim();
+                if (clean.startsWith('#') || !clean.includes('=')) return;
+
+                let kv = clean.split('=');
+                let key = kv[0].trim();
+                let val = kv[1].split('#')[0].trim(); 
+                let input = document.getElementById('input_' + key);
+                if (input) input.value = val;
+
+            });
+        })
+        .catch(err => {
+            message_no_answer(err);
+        })
+}
+
+function saveSara2Config(event)
+{
+    event.preventDefault();
+
+    const formId = 'configFormSara2';
+    const form = document.getElementById(formId);
+    if (!form) return;
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    /* Блокируется кнопка и запускается спиннер */
+    let originalBtnHtml = "";
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        originalBtnHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+
+    const formData = new URLSearchParams(new FormData(document.getElementById(formId)));
+
+    fetch('?api_save_sara2_config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        settings_updated(result);
+    })
+    .catch(err => {
+        message_no_answer(err);
+    })
+    .finally(() => {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml ? originalBtnHtml : "Сохранить изменения";
+        submitBtn.style.opacity = "1";
+        submitBtn.style.width = '';
+      }
+    });
+}
+
+
+function loadAPSConfig()
+{
+    fetch('?api_get_aps_config')
+        .then(response => response.text())
+        .then(data => {
+            const form = document.getElementById('configFormAPS');
+            if (!form) return;
+
+            const fields = ['ads_cmd_port', 'ads_data_port',
+                            'ss_cmd_port',  'ss_dats_port',
+                            'dtr_cmd_port', 'dtr_data_port',
+                            'systemunits', 'decimal', 'channels'];
+            fields.forEach(f => {
+                input = form.elements[f];
+                if (input) { 
+                    input.value = '';
+                }
+            });
+
+            const lines = data.split('\n');
+            lines.forEach(line => {
+                let str = line.trim();
+                if (str.startsWith('#') || !str.includes('=')) return;
+
+                let kv = str.split('=');
+                let key = kv[0].trim();
+                let val = kv[1].split('#')[0].trim(); 
+                let input = form.elements[key];
+                if (input) { 
+                    input.value = val;
+                }
+            });
+        })
+        .catch(err => {
+            message_no_answer(err);
+        })
+}
+
+function saveAPSConfig(event)
+{
+    event.preventDefault();
+
+    const formId = 'configFormAPS';
+    const form = document.getElementById(formId);
+    if (!form) return;
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let originalBtnHtml = "";
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        originalBtnHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+
+    const formData = new URLSearchParams(new FormData(document.getElementById(formId)));
+
+    fetch('?api_save_aps_config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        settings_updated(result);
+    })
+    .catch(err => {
+        message_no_answer(err);
     })
     .finally(() => {
       if (submitBtn) {
@@ -752,20 +890,37 @@ function saveConfig(event)
 function loadADCConfig()
 {
     fetch('?api_get_adc_config')
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Системная ошибка\n\n500 Internal Server Error\n\n" + response.status);
-            }
-            return response.json();
-        })
+        .then(response => response.text())
         .then(data => {
-            document.getElementById('input_ref').value = data.ref || '—';
-            document.getElementById('adc_scale').innerText = data.scale || '—';
+            const form = document.getElementById('configFormADC');
+            if (!form) return;
+
+            const fields = ['ref', 'scale'];
+            fields.forEach(f => {
+                input = form.elements[f];
+                if (input) { 
+                    input.value = '';
+                }
+            });
+
+            const lines = data.split('\n');
+            lines.forEach(line => {
+                let str = line.trim();
+                if (str.startsWith('#') || !str.includes('=')) return;
+
+                let kv = str.split('=');
+                let key = kv[0].trim();
+                let val = kv[1].split('#')[0].trim(); 
+                let input = form.elements[key];
+                if (input) { 
+                    input.value = val;
+                }
+            });
+
+
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
@@ -773,7 +928,7 @@ function saveADCConfig(event)
 {
     event.preventDefault();
 
-    const form = document.getElementById('configADC');
+    const form = document.getElementById('configFormADC');
     if (!form) return;
 
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -798,20 +953,19 @@ function saveADCConfig(event)
     })
     .then(response => response.text())
     .then(result => {
-      const status = result.trim();
-      if (status === 'SUCCESS') {
-          message("Конфигурация успешно сохранена", "info");
-          loadADCConfig();
-      } else if (status === 'ERR_500') {
-          message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-      } else {
-          message("Не удалось сохранить конфигурацию\n[" + status + "]", "error");
-      }
+        const ok = settings_updated(result);
+        if (!ok) return;
+        const arr = result.trim().split(/\s+/);
+        const scale = arr[1];
+        if (scale) {
+            const input = form.elements['scale'];
+            if (input) { 
+                input.value = scale;
+            }
+        }
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
     })
     .finally(() => {
       if (submitBtn) {
@@ -861,9 +1015,7 @@ function loadWitsConfig()
             });
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
         })
 }
 
@@ -871,7 +1023,7 @@ function saveWitsConfig(event)
 {
     event.preventDefault();
 
-    const form = document.getElementById('configWits');
+    const form = document.getElementById('configFormWits');
     if (!form) return;
 
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -896,20 +1048,10 @@ function saveWitsConfig(event)
     })
     .then(response => response.text())
     .then(result => {
-      const status = result.trim();
-      if (status === 'SUCCESS') {
-          message("Конфигурация успешно сохранена", "info");
-          loadWitsConfig();
-      } else if (status === 'ERR_500') {
-          message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
-      } else {
-          message("Не удалось сохранить конфигурацию\n[" + status + "]", "error");
-      }
+        settings_updated(result);
     })
     .catch(err => {
-        msg = "Нет ответа...";
-        console.error("AJAX: " + msg + ": ", err);
-        message(msg + "\n[" + err.message + "]", "error", 15000);
+        message_no_answer(err);
     })
     .finally(() => {
       if (submitBtn) {
@@ -946,9 +1088,7 @@ function syncTime(button)
           }
       })
       .catch(err => {
-          msg = "Нет ответа...";
-          console.error("AJAX: " + msg + ": ", err);
-          message(msg + "\n[" + err.message + "]", "error", 15000);
+            message_no_answer(err);
       })
       .finally(() => {
           button.disabled = false;
@@ -1002,7 +1142,7 @@ async function update_procedure(mode) {
         const statusResponse = await fetch('?api_app_status');
         const appStatus = await statusResponse.text();
         if (appStatus.trim() === "RUNNING") {
-            message("Необходимо остановить систему перед обновлением прошивки", "error");
+            message("Необходимо остановить систему перед обновлением прошивки", 'error');
             return;
         }
         btn.innerText = 'Выбор файла...';
@@ -1013,7 +1153,7 @@ async function update_procedure(mode) {
         btn.innerText = originalText;
         msg = "Ошибка в процедуре обновления";
         console.error(msg + ':', err);
-        message(msg + "\n\n" + err, "error");
+        message(msg + "\n\n" + err, 'error');
     } finally {
         btn.disable = false;
         btn.innerText = originalText;
@@ -1076,66 +1216,62 @@ async function uploadFile(input)
             return response.text();
         })
         .then(result => {
-            const status = result.trim();
-            console.log("Status", status);
+            const ok = settings_updated(result);
+            if(!ok) return;
+
+            console.log("Status: ", result);
+            const arr = result.split(/\s+/);
+            const code = arr[0];
+
             note="\n\nsee /var/log/" + action.trim() + ".log"
-            if (status === "SUCCESS") {
+            if (code === "SUCCESS") {
                 message("Обновлено успешно", "success", 30000);
-            } else if (status === "ERR_APP_NOT_STOP") {
+            } else if (code === "ERR_APP_NOT_STOP") {
                 message("Необходимо остановить систему", "info");
 
             /* POST data parsing error messages */
-            } else if (status === "ERR_HASH_MISMATCH") {
-                message("Ошибка контрольной суммы" + note, "error");
-            } else if (status === "ERR_BAD_EXPECTED_HASH") {
-                message("Не верный формат контрольной суммы" + note, "error");
-            } else if (status === "ERR_EMPTY_CONTENT") {
-                message("Передан пустой блок данных" + note, "error");
-            } else if (status === "ERR_CONTENT_TOO_MUCH_SIZE") {
-                message("Слишком большой размер обновления" + note, "error");
-            } else if (status === "ERR_UPDATE_CONTENT_WRONG") {
-                message("Неверное содержимое обновления" + note, "error");
-            } else if (status === "ERR_PARSE_MULTIPART") {
-                message("Передан некорректный блок данных" + note, "error");
-
+            } else if (code === "ERR_HASH_MISMATCH") {
+                message("Ошибка контрольной суммы" + note, 'error');
+            } else if (code === "ERR_BAD_EXPECTED_HASH") {
+                message("Не верный формат контрольной суммы" + note, 'error');
+            } else if (code === "ERR_EMPTY_CONTENT") {
+                message("Передан пустой блок данных" + note, 'error');
+            } else if (code === "ERR_CONTENT_TOO_MUCH_SIZE") {
+                message("Слишком большой размер обновления" + note, 'error');
+            } else if (code === "ERR_UPDATE_CONTENT_WRONG") {
+                message("Неверное содержимое обновления" + note, 'error');
+            } else if (code === "ERR_PARSE_MULTIPART") {
+                message("Передан некорректный блок данных" + note, 'error');
 
             /* unpacking update messages */
-            } else if (status === "ERR_FILE_NOT_SAVED") {
-                message("Ошибка сохранения принятых данных" + note, "error");
-            } else if (status === "ERR_ARCH_FORMAT_WRONG") {
-                message("Неподдерживаемый тип сжатия" + note, "error");
-            } else if (status === "ERR_ARCH_EXT_WRONG") {
-                message("Неверное расширение файла" + note, "error");
-            } else if (status === "ERR_UNPACK_FAILED") {
-                message("Ошибка при распаковке обновления" + note, "error");
-            } else if (status === "ERR_UPDATE_FAILED") {
-                message("Ошибка в процедуре обновления" + note, "error");
+            } else if (code === "ERR_FILE_NOT_SAVED") {
+                message("Ошибка сохранения принятых данных" + note, 'error');
+            } else if (code === "ERR_ARCH_FORMAT_WRONG") {
+                message("Неподдерживаемый тип сжатия" + note, 'error');
+            } else if (code === "ERR_ARCH_EXT_WRONG") {
+                message("Неверное расширение файла" + note, 'error');
+            } else if (code === "ERR_UNPACK_FAILED") {
+                message("Ошибка при распаковке обновления" + note, 'error');
+            } else if (code === "ERR_UPDATE_FAILED") {
+                message("Ошибка в процедуре обновления" + note, 'error');
 
-            } else if (status === "ERR_BACKUP_FAILED") {
-                message("Ошибка создания резервной копии текущей прошивки" + note, "error");
+            } else if (code === "ERR_BACKUP_FAILED") {
+                message("Ошибка создания резервной копии текущей прошивки" + note, 'error');
 
             /* firmware update messages */
-            } else if (status === "ERR_MOUNT_FAILED") {
-                message("Ошибка монтирования раздела загрузки" + note, "error");
-            } else if (status === "ERR_UMOUNT_FAILED") {
-                message("Ошибка демонтирования раздела загрузки" + note, "error");
-            } else if (status === "SUCCESS_FIRMWARE") {
+            } else if (code === "ERR_MOUNT_FAILED") {
+                message("Ошибка монтирования раздела загрузки" + note, 'error');
+            } else if (code === "ERR_UMOUNT_FAILED") {
+                message("Ошибка демонтирования раздела загрузки" + note, 'error');
+            } else if (code === "SUCCESS_FIRMWARE") {
                 message("Обновлено успешно\n\nТребуется перезапуск устройства", "success", 30000);
 
-            } else if (status === "ERR_500") {
-                message("Системная ошибка\n\n500 Internal Server Error\n[" + status + "]", "error");
             } else {
-                message("Ошибка при обновлении\n" + status + note, "error", 30000);
+                message("Ошибка при обновлении\n\n[" + result.trim() + "]", 'error', 30000);
             }
         })
         .catch(err => {
-            msg = "Нет ответа...";
-            console.error("AJAX: " + msg + ": ", err);
-            if (err.name === 'TypeError' && err.message.includes('fetch')) {
-                message(msg + "\n500 Internal Server Error (TypeError)", "error", 15000);
-            } else {
-                message(msg + "\n[" + err.message + "]", "error", 15000);
-            }
+            message_no_answer(err);
         })
         .finally(() => {
             btn.disabled = false;
@@ -1150,7 +1286,7 @@ async function uploadFile(input)
     } catch (err) {
         msg = "Ошибка при обработке";
         console.error(msg + ":", err);
-        message(msg + "\n\n" + err.message, "error");
+        message(msg + "\n\n" + err.message, 'error');
         btn.disabled = false;
         btn.innerText = originalText;
         input.value = '';
@@ -1163,7 +1299,7 @@ async function uploadFile(input)
   reader.onerror = function() {
       msg = "Не удалось прочитать файл";
       console.error(msg);
-      message(msg + "\n[" + err.message + "]", "error", 15000);
+      message(msg + "\n[" + err.message + "]", 'error', 15000);
       btn.disabled = false;
       btn.innerText = originalText;
       input.value = '';
@@ -1194,8 +1330,7 @@ function message(text, type = 'info', timeout = 5000, style = '')
     let htmlText = text.replace(/\r?\n/g, '<br>');
     el.innerHTML = `
         <span class="custom-message-text">${htmlText}</span>
-        <span class="custom-message-close" onclick="this.parentElement.remove();">&times;</span>
-    `;
+        <span class="custom-message-close" onclick="this.parentElement.remove();">&times;</span>`;
 
     if (style !== '') {
        el.style.cssText += "; " + style;
@@ -1219,6 +1354,75 @@ function message(text, type = 'info', timeout = 5000, style = '')
     container.setAttribute('data-message-timer', newTimerId);
 }
 
+function loadBBIMode()
+{
+    fetch('?api_get_bbi_mode')
+        .then(response => response.text())
+        .then(data => {
+            const el = document.getElementById('id_bbimode');
+            const name = data.trim();
+            switch (name) {
+                case 'ATLAS':
+                case 'SARA2':
+                case 'APS':
+                    el.value = name;
+                    break;
+                default:
+                    el.value = '---';
+                    message('Ошибка определения типа системы\n\n' + mode_name, 'error');
+                    break;
+            }
+        })
+        .catch(err => {
+            message_no_answer(err);
+        })
+}
+
+function setBBIMode(event)
+{
+    event.preventDefault();
+
+    const formId = 'configFormBBIMode';
+    const form = document.getElementById(formId);
+    if (!form) return;
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let originalBtnHtml = "";
+    if (submitBtn) {
+        const currentWidth = submitBtn.getBoundingClientRect().width;
+        submitBtn.style.width = currentWidth + 'px';
+        originalBtnHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner"></span>Сохранение...';
+        submitBtn.style.opacity = "0.74";
+    }
+
+    const formData = new URLSearchParams(new FormData(document.getElementById(formId)));
+
+    fetch('?api_set_bbi_mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData.toString()
+    })
+    .then(response => response.text())
+    .then(result => {
+        const ok = check_500_status(result)
+        if (ok) {
+            window.location.reload(true);
+        }
+    })
+    .catch(err => {
+        message_no_answer(err);
+    })
+    .finally(() => {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml ? originalBtnHtml : "Сохранить изменения";
+        submitBtn.style.opacity = "1";
+        submitBtn.style.width = '';
+      }
+    });
+}
 
 //document.addEventListener("DOMContentLoaded", () => {
 //    updateBrowserClock();
@@ -1227,10 +1431,29 @@ function message(text, type = 'info', timeout = 5000, style = '')
 
 window.onload = function()
 {
-    document.getElementById('title').innerText = MODE_TITLE;
-    document.getElementById('lbl_mode').innerText = MODE_TITLE;
+    //document.getElementById('title').innerText = DEV_NAME + ' ' + MODE_NAME;
+    const ip = window.location.hostname;
+    const adr = ip.split('.').pop();
+    const title = `[${adr}] ` + DEV_NAME + ' ' + MODE_NAME;
+    document.title = title;
+
+    document.getElementById('dev_name').innerHTML = DEV_NAME;
+    document.getElementById('mode_name').innerText = '[' + MODE_NAME + ']';
     document.getElementById('title_wcp_ver').innerText = WCPVER_TITLE;
-    //document.getElementById('status_content').innerText = STATUSFNAME;
+
+    document.getElementById('menu_atlascfg').style.display = 'none';
+    document.getElementById('menu_sara2cfg').style.display = 'none';
+    document.getElementById('menu_apscfg'  ).style.display = 'none';
+    document.getElementById('menu_witscfg' ).style.display = 'none';
+
+    if (MODE == 'ATLAS') {
+        document.getElementById('menu_atlascfg').style.display = 'block';
+        document.getElementById('menu_witscfg').style.display  = 'block';
+    } else if (MODE == 'SARA2') {
+        document.getElementById('menu_sara2cfg').style.display = 'block';
+    } else if (MODE == 'APS') {
+        document.getElementById('menu_apscfg').style.display = 'block';
+    }
 
     updateBrowserClock();
     setInterval(updateBrowserClock, 1000);
