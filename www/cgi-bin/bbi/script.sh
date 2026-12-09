@@ -49,7 +49,7 @@ if [ -f ${ROOTDIR}/.APS ]; then
 fi
 
 TELEMETRYFILE="${TMPDIR}/telemetry.txt"
-WCPVERFILE="${WWWDIR}/cgi-bin/esz7/VERSION"
+WCPVERFILE="${WWWDIR}/cgi-bin/bbi/VERSION"
 
 if [ -r "${WCPVERFILE}" ]; then
     TEXT=$(cat "${WCPVERFILE}")
@@ -958,7 +958,7 @@ update_wcp()
     local UNPACK_DIR="$1"
 
     # проверка содержимого обновления
-    local list="cgi-bin/esz7/control cgi-bin/esz7/VERSION favicon.ico index.html sha256.min.js logo-64.png"
+    local list="cgi-bin/bbi/control cgi-bin/bbi/VERSION favicon.ico index.html sha256.min.js logo-64.png"
     for f in $list ; do
         if ! test -f "${UNPACK_DIR}/${f}"; then
             msg="ERR_UPDATE_CONTENT_WRONG"
@@ -1013,7 +1013,7 @@ update_wcp()
 
     find ${WWWDIR} -type f -exec chmod -v 600 {} \; >/dev/null 2>&1
     find ${WWWDIR} -type d -exec chmod -v 700 {} \; >/dev/null 2>&1
-    log "$(chmod -v 0700 ${WWWDIR}/cgi-bin/esz7/control 2>&1)"
+    log "$(chmod -v 0700 ${WWWDIR}/cgi-bin/bbi/control 2>&1)"
     echo "SUCCESS"
     return 0
 }
@@ -1372,15 +1372,21 @@ if [ ! -z "${UPLOAD_APP}" ] || [ ! -z "${UPLOAD_WCP}" ] || [ ! -z "${UPLOAD_FMW}
             TARGETNAME="esz7-term"
         fi
         if [ -z "$STR" ]; then
-            STR=$(echo "$FNAME" | grep esz7)
+            STR=$(echo "$FNAME" | grep bbi2-atlas)
             if [ ! -z "$STR" ]; then
-                TARGETNAME="esz7"
+                TARGETNAME="bbi2-atlas"
             fi
         fi
         if [ -z "$STR" ]; then
-            STR=$(echo "$FNAME" | grep sara2)
+            STR=$(echo "$FNAME" | grep bbi2-sara2)
             if [ ! -z "$STR" ]; then
-                TARGETNAME="sara2"
+                TARGETNAME="bbi2-sara2"
+            fi
+        fi
+        if [ -z "$STR" ]; then
+            STR=$(echo "$FNAME" | grep bbi2-siu2)
+            if [ ! -z "$STR" ]; then
+                TARGETNAME="bbi2-siu2"
             fi
         fi
     elif [ ! -z "${UPLOAD_WCP}" ]; then 
