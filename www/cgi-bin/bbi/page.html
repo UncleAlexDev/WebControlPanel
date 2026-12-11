@@ -27,11 +27,6 @@
     .sync-btn:hover { background-color: #0056b3; }
     .sync-btn:disabled { background-color: #cccccc; cursor: not-allowed; }
     .button { width: 155px; background: #007bff; color: white; border: 1px solid #0069d9; padding: 6px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1.0em; }
-    .button:hover { background: #0069d9; }
-    .button-stop { background: #0069d9; border-color: #bd2130; }
-    .button-stop:hover { background: #dc3545; }
-    .button-reboot { background: #ffc107; border-color: #e0a800; color: #000; }
-    .button-reboot:hover { background: #dc3545; color: #fff; }
     .btn-save { height: 26px !important; font-size: 0.8em !important; line-height: 0.9em !important; box-sizing: border-box !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; font-weight: bold !important; }
 
     .sidebar .submenu-item { display: block; padding-left: 40px; font-size: 0.9em; position: relative; }
@@ -202,14 +197,25 @@
       100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 80, 0, 0); }
     }
 
-    #message-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
-    .custom-message { min-width: 280px; max-width: 350px; padding: 12px 20px; border-radius: 6px; color: #ffffff; font-family: sans-serif; font-size: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: flex; justify-content: space-between; align-items: center; opacity: 0; transform: translateY(-20px); transition: opacity 0.3s ease, transform 0.3s ease; }
-    .custom-message.info    { background-color: #17a2b8; }
-    .custom-message.success { background-color: #28a745; }
-    .custom-message.error   { background-color: #dc3545; }
-    .custom-message.show { opacity: 1; transform: translateY(0); }
-    .custom-message-close { margin-left: 15px; cursor: pointer; font-weight: bold; opacity: 0.7;}
-    .custom-message-close:hover { opacity: 1;}
+    .custom-message              { min-width: 280px; max-width: 350px; padding: 12px 20px; border-radius: 6px; color: #ffffff; font-family: sans-serif; font-size: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: flex; justify-content: space-between; align-items: center; opacity: 0; transform: translateY(-20px); transition: opacity 0.3s ease, transform 0.3s ease; }
+    .custom-message.info         { background-color: #17a2b8; }
+    .custom-message.success      { background-color: #28a745; }
+    .custom-message.error        { background-color: #dc3545; }
+    .custom-message.show         { opacity: 1; transform: translateY(0); }
+    .custom-message-close        { margin-left: 15px; cursor: pointer; font-weight: bold; opacity: 0.7;}
+    .custom-message-close:hover  { opacity: 1;}
+
+    #message-container-center    { position: fixed; top: 5%; left: 40%; transform: translate(-50%, -50%); z-index: 9999; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    #message-container-right-top { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    #message-container-center .custom-message {
+      min-height: 70px;
+      min-width: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
 
     input[type="text"] {
         font-size:0.9em;
@@ -331,7 +337,8 @@
 </head>
 <body>
 
-<div id="message-container" style="disply: none;"></div>
+<div id="message-container-center" style="disply: none;"></div>
+<div id="message-container-right-top" style="disply: none;"></div>
 
 <div style=" display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 5px; border-bottom: 2px solid #333; padding-bottom: 12px;">
 <div style="display: flex; align-items: center; gap: 15px;">
@@ -399,7 +406,7 @@
         <span id="menu_config" class="menu-title">Конфигурация</span>
         <a href="#" id="menu_atlascfg" onclick="switchView('atlascfg')" class="submenu-item">Атлас</a>
         <a href="#" id="menu_sara2cfg" onclick="switchView('sara2cfg')" class="submenu-item">Sara-2</a>
-        <a href="#" id="menu_apscfg"   onclick="switchView('apscfg')"   class="submenu-item">SIU</a>
+        <a href="#" id="menu_siucfg"   onclick="switchView('siucfg')"   class="submenu-item">SIU</a>
         <a href="#" id="menu_witscfg"  onclick="switchView('witscfg')"  class="submenu-item">Wits</a>
         <a href="#" id="menu_adccfg"   onclick="switchView('adccfg')"   class="submenu-item">АЦП</a>
     </div>
@@ -428,16 +435,26 @@
 
       <div class='value-row' style="margin-top: 10px; margin-bottom: 10px;">
         <div class='value-label'>Статус</div>
-        <div class='value-display-bold' id='lbl_status' style="width:100px; margin-right: 15px; background-color: #f8d7da; color: #721c24; border-color: #f5c6cb;">WAIT</div>
-        <button class='button' id='btn_start_restart' onclick="triggerAction('api_action_start')">Запустить</button>
-        <button class='button button-stop' onclick="triggerAction('api_action_stop')">Остановить</button>
+        <div class='value-display-bold' id='lbl_status' style="width: 280px; box-sizing: border-box; background-color: #f8d7da; color: #721c24; border-color: #f5c6cb;">WAIT</div>
+      </div>
+
+      <div class='value-row' style="margin-top: 10px; margin-bottom: 10px;">
+        <div class='value-label'>&nbsp;</div>
+        <div style="display: flex; gap: 10px; width: 280px;">
+          <button class='button' id='btn_start_restart'
+                  style="flex: 1; width: auto; padding: 6px 8px;"
+                  onclick="triggerAction('api_action_start')">Запустить</button>
+          <button class='button'
+                  style="flex: 1; width: auto; padding: 6px 8px; background-color: #bd2130; border-color: #b21f2d; color: white;"
+                  onmouseover="this.style.backgroundColor='#dc3545'; this.style.borderColor='#dc3545'"
+                  onmouseout="this.style.backgroundColor='#bd2130'; this.style.borderColor='#b21f2d'"
+                  onclick="triggerAction('api_action_stop')">Остановить</button>
+        </div>
       </div>
 
       <div class='value-row'>
         <div class='value-label'>Текущее время</div>
         <div class='value-display' id='lbl_time'>...<br>&nbsp;</div>
-<!---        <button class='sync-btn' onclick='syncTime(this)'>Синхронизировать</button>
---->
         <button class="sync-btn" onclick="syncTime(this)" title="Синхронизировать время">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="6" />
@@ -570,8 +587,8 @@
         </div> 
     </div>
 
-    <!-- ВКЛАДКА КОНФИГУРАЦИИ APS -->
-    <div id="view_apscfg" class="page-view" style="display: none;">
+    <!-- ВКЛАДКА КОНФИГУРАЦИИ SIU -->
+    <div id="view_siucfg" class="page-view" style="display: none;">
         <div style='border: 1px solid #ccc; padding: 20px; border-radius: 6px; background-color: #f9f9f9; max-width: 680px;'>
         <form id="configFormAPS" onsubmit="saveAPSConfig(event)" style='margin: 0;'>
            <div style='display: grid; grid-template-columns: 140px 200px 1fr; gap: 6px 15px; align-items: center;'>
@@ -626,10 +643,10 @@
            </div>
 
            <div style='display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 12px; padding-left: 135px;'>
-             <button type='submit' id="btn_apscfg_submit" class='btn-save btn-success'
+             <button type='submit' id="btn_siucfg_submit" class='btn-save btn-success'
                style="background-color: #28a745; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
              > Сохранить изменения </button>
-             <button type='button' id="btn_apscfg_cancel" class='btn-save btn-secondary' 
+             <button type='button' id="btn_siucfg_cancel" class='btn-save btn-secondary' 
                style="background-color: #6c757d; color: white; border: none; padding: 6px 16px; cursor: pointer; border-radius: 4px; font-weight: bold;"
                onclick='loadAPSConfig()'
              > Отмена </button>
@@ -842,7 +859,7 @@
              <select id='id_bbimode' name='bbimode'>
                <option value="ATLAS" selected>Атлас</option>
                <option value="SARA2">Sara-2</option>
-               <option value="APS">APS</option>
+               <option value="SIU">APS SIU</option>
              </select>
           </div>
 
@@ -869,7 +886,8 @@
           <form id="rebootForm" style='margin: 0;'>
              <div style='display: flex; justify-content: center; border-top: 1px solid #eee; padding-top: 18px;'>
                 <button type="button" id="btn_reboot" class='button button-reboot' onclick="triggerAction('api_action_reboot')"
-                        style="background-color: #dc3545; color: white; border: 1px solid #dc3545; padding: 10px 24px; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 15px; transition: background-color 0.2s ease, border-color 0.2s ease;"
+                        style="background-color: #dc3545; color: white; border: 1px solid #dc3545; padding: 10px 24px; cursor: pointer; border-radius: 4px;
+                            font-weight: bold; font-size: 15px; transition: background-color 0.2s ease, border-color 0.2s ease;"
                         onmouseover="this.style.backgroundColor='#bd2130'; this.style.borderColor='#b21f2d'"
                         onmouseout="this.style.backgroundColor='#dc3545'; this.style.borderColor='#dc3545'"
                 > Reboot </button>
@@ -879,8 +897,8 @@
       </div>
     </div>
 
-    <!-- Страница 5: Телеметрия -->
-    <div id='view_telemetry' class='page-view' style='display: none; padding: 20px;'>
+    <!-- Страница: Телеметрия -->
+    <div id='view_telemetry_atlas' class='page-view' style='display: none; padding: 20px;'>
         <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 130px 300px max-content; gap: 10px 20px; align-items: center;'>
 
             <span style='font-weight:bold;'>Время работы ПО</span>
@@ -942,7 +960,105 @@
         </div>
     </div>
 
-    <!-- Страница 6: Протокол работы -->
+    <div id='view_telemetry_sara2' class='page-view' style='display: none; padding: 20px;'>
+        <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 130px 300px max-content; gap: 10px 20px; align-items: center;'>
+
+        <span style='font-weight:bold;'>Время работы ПО</span>
+        <div id='fld_sara2_appuptime' style='grid-column: span 3; padding: 2px 0; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Давление №1 (ср.)</span>
+        <div id="fld_sara2_ch1" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Давление №2 (ср.)</span>
+        <div id="fld_sara2_ch2" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Вес (HKLD)</span>
+        <div id="fld_sara2_ch3" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Высота блока (BPOS)</span>
+        <div id="fld_sara2_bpos" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Энкодер №1</span>
+        <div id="fld_sara2_enc1" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <span style='font-weight:bold;'>Энкодер №2</span>
+        <div id="fld_sara2_enc2" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.1em;'>&nbsp;</div>
+
+        <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 4px; margin-bottom: -6px;">
+          <label style="cursor: pointer; font-size: 13px; user-select: none; display: flex; align-items: center; gap: 5px; color: #333;">
+            <input type="checkbox" class="chk-chart-toggle" data-target="sara2_chart1" checked onchange="onSingleChartToggle(this)">
+            PS1
+          </label>
+        
+          <label style="cursor: pointer; font-size: 13px; user-select: none; display: flex; align-items: center; gap: 5px; color: #333;">
+            <input type="checkbox" class="chk-chart-toggle" data-target="sara2_chart2" checked onchange="onSingleChartToggle(this)">
+            PS2
+          </label>
+        
+          <label style="cursor: pointer; font-size: 13px; user-select: none; display: flex; align-items: center; gap: 5px; color: #333;">
+            <input type="checkbox" class="chk-chart-toggle" data-target="sara2_chart3" checked onchange="onSingleChartToggle(this)">
+            HKLD
+          </label>
+        
+          <span style="color: #ccc;">|</span>
+        
+          <label id="lbl_chart_zero" style="cursor: pointer; font-size: 13px; user-select: none; display: flex; align-items: center; gap: 5px; color: #333;">
+            <input type="checkbox" id="chk_chart_zero" onchange="onChartZeroToggle(this.checked)">
+            Full scale
+          </label>
+        </div>
+        
+        <div class="charts-wrapper" style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; margin-top: 10px; width: 100%;">
+          <canvas id="sara2_chart1" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+          <canvas id="sara2_chart2" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+          <canvas id="sara2_chart3" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+        </div>
+        
+<!---
+        <div style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; margin-top: 0px; margin-bottom: -20px;">
+          <label style="cursor: pointer; font-size: 0.5em; user-select: none; display: flex; align-items: center; gap: 6px; color: #333;">
+            <input type="checkbox" id="chk_chart_zero" onchange="onChartZeroToggle(this.checked)">
+            Масштаб от нуля (0)
+          </label>
+        </div>
+
+        <div class="charts-wrapper" style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; margin-top: 10px; width: 100%;">
+          <canvas id="sara2_chart1" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+          <canvas id="sara2_chart2" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+          <canvas id="sara2_chart3" style="width: 100%; height: 160px; display: block; border: 1px solid #ccc; background: #fff; border-radius: 4px; box-sizing: border-box;"></canvas>
+        </div>
+--->
+        </div>
+    </div>
+
+    <div id='view_telemetry_siu' class='page-view' style='display: none; padding: 20px;'>
+        <div class='display-telemetry' style='display: grid; grid-template-columns: 220px 130px 300px max-content; gap: 10px 20px; align-items: center;'>
+
+            <span style='font-weight:bold;'>Время работы ПО</span>
+            <div id='fld_siu_appuptime' style='grid-column: span 3; padding: 2px 0; font-weight: bold;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Давление №1 <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_ch1" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Давление №2 <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_ch2" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Вес (HKLD) <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_ch3" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Высота блока (BPOS) <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_bpos" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Энкодер №1 <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_enc1" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+            <span style='font-weight:bold;'>Энкодер №1 <span style='font-size:0.6em;'>(ср., В, bar)</span></span>
+            <div id="fld_siu_enc2" style='grid-column: span 3; padding: 2px 0; font-family: monospace; font-weight: bold; font-size: 1.5em;'>&nbsp;</div>
+
+        </div>
+    </div>
+
+    <!-- Страница: Протокол работы -->
     <div id="view_protocol" class="page-view" style="display: none; padding: 20px; max-width: 800px;">
         <div style="margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px;">
             <span style="font-size: 1.4em; font-weight: bold;">Протокол ПО</span>

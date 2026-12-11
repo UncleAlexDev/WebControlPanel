@@ -9,7 +9,6 @@ WWWDIR=$(readlink /var/www)
 MODE=""
 DEV_NAME="ББИ II"
 MODE_NAME="---"
-APPCTRL="app-ctrl"
 
 if [ -f ${ROOTDIR}/.ATLAS ]; then
     MODE="ATLAS"
@@ -17,10 +16,8 @@ if [ -f ${ROOTDIR}/.ATLAS ]; then
     APP_NAME="bbi2-atlas"
     APPDIR="${ROOTDIR}/atlas"
     CFGFILE="${APPDIR}/atlas.cfg"
-    ADCCFGFILE="${APPDIR}/adc.cfg"
     WITSCFGFILE="${APPDIR}/wits.cfg"
     STATUSFILE="${APPDIR}/atlas.sts"
-    APPLOGFILE="/var/log/atlas.log"
     ATLAS_DIR="${APPDIR}"
 fi
 
@@ -30,24 +27,24 @@ if [ -f ${ROOTDIR}/.SARA2 ]; then
     APP_NAME="bbi2-sara2"
     APPDIR="${ROOTDIR}/sara2"
     CFGFILE="${APPDIR}/sara2.cfg"
-    ADCCFGFILE="${APPDIR}/adc.cfg"
     STATUSFILE="${APPDIR}/sara2.sts"
-    APPLOGFILE="/var/log/sara2.log"
     SARA2_DIR="${APPDIR}"
 fi
 
-if [ -f ${ROOTDIR}/.APS ]; then
-    MODE="APS"
+if [ -f ${ROOTDIR}/.SIU ]; then
+    MODE="SIU"
     MODE_NAME="APS SIU"
-    APP_NAME="bbi2-aps"
+    APP_NAME="bbi2-siu"
     APPDIR="${ROOTDIR}/aps"
     CFGFILE="${APPDIR}/siu.cfg"
-    ADCCFGFILE="${APPDIR}/adc.cfg"
     WITSCFGFILE="${APPDIR}/wits.cfg"
     STATUSFILE="${APPDIR}/siu.sts"
-    APPLOGFILE="/var/log/siu.log"
     APS_DIR="${APPDIR}"
 fi
+
+APPCTRL="app-ctrl"
+ADCCFGFILE="${APPDIR}/adc.cfg"
+APPLOGFILE="/var/log/${APP_NAME}.log"
 
 TELEMETRYFILE="${TMPDIR}/telemetry.txt"
 WCPVERFILE="${WWWDIR}/cgi-bin/bbi/VERSION"
@@ -169,6 +166,20 @@ get_versions()
 
     V_WCPVER="---"
     [ -f "${WCPVERFILE}" ] && V_WCPVER=$(cat ${WCPVERFILE} 2>/dev/null | tr -d '\n\r')
+}
+
+get_error_in_telemetry()
+{
+    if [ -r "${TELEMETRYFILE}" ]; then
+        while IFS=' ' read -r key val1 val2 val3 $val4 $val5 $val6 $val7; do
+            set -- $key $val1 $val2 $val3 $val4 $val5 $val6 $val7
+            case "$1" in
+                sendto1:) SENDSTATUS1="$2 $3 $4 $5 $6 $7" ;;
+                sendto2:) SENDSTATUS2="$2 $3 $4 $5 $6 $7" ;;
+                sendto3:) SENDSTATUS3="$2 $3 $4 $5 $6 $7" ;;
+            esac
+        done < "${TELEMETRYFILE}"
+    fi
 }
 
 api_get_status()
@@ -351,7 +362,7 @@ EOF
 
 }
 
-api_get_telemetry()
+read_atlas_telemetry()
 {
     get_app_uptime
 
@@ -395,6 +406,7 @@ api_get_telemetry()
     echo "Cache-Control: no-cache"
     echo ""
     echo "{"
+    echo "  \"mode\":      \"ATLAS\","
     echo "  \"appuptime\": \"${APP1_UPTIME}\","
     echo "  \"enc1\":      \"${ENC1}\","
     echo "  \"enc2\":      \"${ENC2}\","
@@ -422,17 +434,54 @@ api_get_telemetry()
     echo "}"
 }
 
-get_error_in_telemetry()
+read_sara2_telemetry()
 {
-    if [ -r "${TELEMETRYFILE}" ]; then
-        while IFS=' ' read -r key val1 val2 val3 $val4 $val5 $val6 $val7; do
-            set -- $key $val1 $val2 $val3 $val4 $val5 $val6 $val7
-            case "$1" in
-                sendto1:) SENDSTATUS1="$2 $3 $4 $5 $6 $7" ;;
-                sendto2:) SENDSTATUS2="$2 $3 $4 $5 $6 $7" ;;
-                sendto3:) SENDSTATUS3="$2 $3 $4 $5 $6 $7" ;;
-            esac
-        done < "${TELEMETRYFILE}"
+    get_app_uptime
+
+    echo "Content-type: application/json"
+    echo "Cache-Control: no-cache"
+    echo ""
+
+    awk -v uptime="${APP1_UPTIME:-0}" '
+    BEGIN {
+        print "{"
+        print "  \"mode\": \"SARA2\","
+        printf "  \"appuptime\": \"%s\"", uptime
+    }
+    NF >= 2 && $1 ~ /:$/ {
+        gsub(/\r/, "")
+        key = $1
+        sub(/:$/, "", key)
+
+        if (key == "ch1" || key == "ch2" || key == "ch3") {
+            printf ",\n  \"%s\": [", key
+            for (i = 2; i <= NF; i++) {
+                printf "%s%s", (i > 2 ? "," : ""), $i
+            }
+            printf "]"
+        } else if (NF == 3) {
+            printf ",\n  \"%s\": \"%s\"", key, $2
+            printf ",\n  \"%s_u\": \"%s\"", key, $3
+        } else {
+            val = substr($0, index($0, $2))
+            gsub(/"/, "\\\"", val)
+            printf ",\n  \"%s\": \"%s\"", key, val
+        }
+    }
+    END {
+        print "\n}"
+    }
+    ' "${TELEMETRYFILE}" 2>/dev/null || echo "{\"mode\":\"SARA2\",\"appuptime\":\"${APP1_UPTIME:-0}\"}"
+}
+
+api_get_telemetry()
+{
+    if [ "$MODE" == "ATLAS" ]; then
+        read_atlas_telemetry
+    elif [ "$MODE" == "SARA2" ]; then
+        read_sara2_telemetry
+    elif [ "$MODE" == "SIU" ]; then
+        read_atlas_telemetry
     fi
 }
 
@@ -606,20 +655,22 @@ api_save_sara2_config()
     echo "SUCCESS"
 }
 
-api_get_adc_config()
+get_adc_ref()
 {
     if [ ! -s "${ADCCFGFILE}" ]; then
-        local current_date="$(date +%c)"
-        printf "# $current_date\n#\n" > "${ADCCFGFILE}"
-        printf "ref=2.5\n" >> ${ADCCFGFILE}
-        printf "scale=%0.16f\n" $(echo "2.5/((2^23)-1)" | bc -l) >> ${ADCCFGFILE}
+        echo "ref=2.5\n" >> ${ADCCFGFILE}
     fi
+    ADC_REF_LINE=$(grep "^ref=" "${ADCCFGFILE}")
+    local REF="$(echo "${ADC_REF_LINE}" | cut -d= -f 2)"
+    ADC_SCALE_LINE="$(printf "scale=%0.16f\n" $(echo "${REF}/((2^23)-1)" | bc -l))"
+}
+
+api_get_adc_config()
+{
+    get_adc_ref
     echo -e "Content-Type: text/plain; charset=UTF-8\n"
-    cat "${ADCCFGFILE}" 2>/dev/null
-    if ! grep -q "^scale=" "${ADCCFGFILE}"; then
-        REF=$(grep  "^ref=" "${ADCCFGFILE}" | cut -d= -f 2)
-        printf "scale=%0.16f\n" $(echo "${REF}/((2^23)-1)" | bc -l)
-    fi
+    echo "$ADC_REF_LINE"
+    echo "$ADC_SCALE_LINE"
 }
 
 api_save_adc_config()
@@ -631,7 +682,7 @@ api_save_adc_config()
 
     cp -v "${ADCCFGFILE}" "${ADCCFGFILE}.bak" >/dev/null 2>&1
 
-    REF=$(echo   "$DECODED_DATA" | grep -oE 'ref=[^&]+'   | cut -d= -f2 | sed 's/%2C/./; s/,/./')
+    REF=$(echo "$DECODED_DATA" | grep -oE 'ref=[^&]+'   | cut -d= -f2 | sed 's/%2C/./; s/,/./')
     if grep -q "^ref=" "${ADCCFGFILE}"; then
         sed "s/^ref=.*/ref=${REF}/" -i "${ADCCFGFILE}"
     else
@@ -1105,13 +1156,16 @@ if echo "$QUERY_STRING" | grep -q "api_get_bbi_mode"; then
     echo ""
     if [ -f "${ROOTDIR}/.ATLAS" ]; then
         rm -f ${ROOTDIR}/.SARA2 >/dev/null 2>&1
-        rm -f ${ROOTDIR}/.APS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.SIU >/dev/null 2>&1
         echo "ATLAS"
     elif [ -f "${ROOTDIR}/.SARA2" ]; then
-        rm -f ${ROOTDIR}/.APS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.ATLAS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.SIU >/dev/null 2>&1
         echo "SARA2"
-    elif [ -f "${ROOTDIR}/.APS" ]; then
-        echo "APS"
+    elif [ -f "${ROOTDIR}/.SIU" ]; then
+        rm -f ${ROOTDIR}/.ATLAS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.SARA2 >/dev/null 2>&1
+        echo "SIU"
     else
         > "${ROOTDIR}/.ATLAS"
         echo "ATLAS"
@@ -1128,20 +1182,20 @@ if echo "$QUERY_STRING" | grep -q "api_set_bbi_mode"; then
     bbimode=$(echo "$DECODED_DATA" | grep -oE 'bbimode=[^&]+'  | cut -d= -f2)
     if [ "$bbimode" == "ATLAS" ]; then
         rm -f ${ROOTDIR}/.SARA2 >/dev/null 2>&1
-        rm -f ${ROOTDIR}/.APS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.SIU >/dev/null 2>&1
         > ${ROOTDIR}/.ATLAS >/dev/null 2>&1
         MODE=$bbimode
 
     elif [ "$bbimode" == "SARA2" ]; then
         rm -f ${ROOTDIR}/.ATLAS >/dev/null 2>&1
-        rm -f ${ROOTDIR}/.APS >/dev/null 2>&1
+        rm -f ${ROOTDIR}/.SIU >/dev/null 2>&1
         > ${ROOTDIR}/.SARA2 >/dev/null 2>&1
         MODE=$bbimode
 
-    elif [ "$bbimode" == "APS" ]; then
+    elif [ "$bbimode" == "SIU" ]; then
         rm -f ${ROOTDIR}/.ATLAS >/dev/null 2>&1
         rm -f ${ROOTDIR}/.SARA2 >/dev/null 2>&1
-        > ${ROOTDIR}/.APS >/dev/null 2>&1
+        > ${ROOTDIR}/.SIU >/dev/null 2>&1
         MODE=$bbimode
     else
         echo "Content-Type: text/plain"
@@ -1246,7 +1300,7 @@ fi
 
 if echo "$QUERY_STRING" | grep -q "api_get_adc_config"; then
     api_get_adc_config
-    exit0
+    exit 0
 fi
 
 if echo "$QUERY_STRING" | grep -q "api_save_adc_config"; then

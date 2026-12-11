@@ -8,7 +8,7 @@ let currentMode = "ATLAS";
 function message_no_answer(err)
 {
     msg = "Нет ответа";
-    console.error("AJAX: No answer: ", err);
+    console.info("AJAX: No answer:", err);
     message(msg + "\n" + err.message, 'error', 15000);
 }
 
@@ -51,18 +51,36 @@ function switchView(viewName)
     document.querySelectorAll('.page-view').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.sidebar a').forEach(el => el.classList.remove('active'));
 
-    let el = document.getElementById('view_' + viewName);
-    if (el) {
-        el.style.display = 'block';
-    } else {
-        console.warn("Ошибка: не найден блок страницы с ID: view_" + viewName);
-    }
+    if (viewName === 'telemetry') {
+        ['atlas', 'sara2', 'siu'].forEach(mode => {
+            const el = document.getElementById(`view_${viewName}_${mode}`);
+            if (el) {
+                el.style.display = (mode === MODE) ? 'block' : 'none';
+            } else {
+                console.error("Ошибка: не найден блок страницы с ID:", `view_${viewName}_${mode}`);
+            }
+        });
 
-    el = document.getElementById('menu_' + viewName);
-    if (el) {
-        el.classList.add('active');
+        let el = document.getElementById(`view_${viewName}_${MODE.toLowerCase()}`);
+        if (el) {
+            el.style.display = 'block';
+        } else {
+            console.warn("Ошибка: не найден блок страницы с ID: ", `view_${viewName}_${MODE.toLowerCase()}`);
+        }
+
     } else {
-        console.warn("Ошибка: не найден элемент меню с ID: menu_" + viewName);
+        let el = document.getElementById('view_' + viewName);
+        if (el) {
+            el.style.display = 'block';
+        } else {
+            console.warn("Ошибка: не найден блок страницы с ID: view_" + viewName);
+        }
+        el = document.getElementById('menu_' + viewName);
+        if (el) {
+            el.classList.add('active');
+        } else {
+            console.warn("Ошибка: не найден элемент меню с ID: menu_" + viewName);
+        }
     }
 
     clearInterval(refreshStatusInterval);
@@ -73,34 +91,48 @@ function switchView(viewName)
     if (viewName === 'status') {
         loadStatus();
         refreshStatusInterval = setInterval(loadStatus, 5000);
+
     } else if (viewName === 'atlascfg') {
         loadAtlasConfig();
+
     } else if (viewName === 'sara2cfg') {
         loadSara2Config();
-    } else if (viewName === 'apscfg') {
-        loadAPSConfig();
+
+    } else if (viewName === 'siucfg') {
+        loadSIUConfig();
+
     } else if (viewName === 'adccfg') {
         loadADCConfig();
+
     } else if (viewName === 'witscfg') {
         loadWitsConfig();
+
     } else if (viewName === 'network') {
         loadNetworkConfig();
+
     } else if (viewName === 'services') {
         loadSystemServices();
+
     } else if (viewName === 'misc') {
         loadMiscConfig();
+
     } else if (viewName === 'bbimode') {
         loadBBIMode();
+
     } else if (viewName === 'telemetry') {
         loadTelemetry();
         refreshTelemetryInterval = setInterval(loadTelemetry, 1000);
+
     } else if (viewName === 'protocol') {
         loadProtocol();
         refreshProtocolInterval = setInterval(loadProtocol, 10000);
+
     } else if (viewName === 'updates') {
         loadVersions();
+
     } else if (viewName === 'reboot') {
         ;
+
     } else {
         console.info('505: unregistered view name: ' + viewName);
     }
@@ -151,7 +183,7 @@ function triggerAction(actionUrl) {
       document.getElementById('lbl_error2').style.display = 'none';
  
       if (actionUrl !== 'api_action_reboot') {
-          message("Действие выполняется...", "info", 3000);
+          message_action("Действие выполняется...", "info", 3000);
       }
 
       fetch('?' + actionUrl)
@@ -511,135 +543,488 @@ function saveMiscConfig(event)
     });
 }
 
+const CHART_ZERO_STORAGE_KEY = 'sara2_chart_from_zero';
+const lastChartData = {};
+
+function applySingleChartVisibility(canvasId, isVisible) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    canvas.style.display = isVisible ? 'block' : 'none';
+
+    // При включении графика сразу отрисовываем его из кэша, не дожидаясь следующего тика
+    if (isVisible && lastChartData[canvasId]) {
+        const item = lastChartData[canvasId];
+        drawChart(canvasId, item.data, item.title, item.color, item.opts);
+    }
+}
+
+function onSingleChartToggle(checkbox) {
+    const targetId = checkbox.getAttribute('data-target');
+    if (!targetId) return;
+
+    localStorage.setItem('vis_' + targetId, checkbox.checked ? '1' : '0');
+    applySingleChartVisibility(targetId, checkbox.checked);
+}
+
+// Восстанавливаем видимость каждого графика и состояние масштаба от нуля при загрузке страницы
+document.addEventListener('DOMContentLoaded', () => {
+    const chkZero = document.getElementById('chk_chart_zero');
+    if (chkZero) {
+        chkZero.checked = (localStorage.getItem(CHART_ZERO_STORAGE_KEY) === '1');
+    }
+
+    document.querySelectorAll('.chk-chart-toggle').forEach(chk => {
+        const targetId = chk.getAttribute('data-target');
+        const saved = localStorage.getItem('vis_' + targetId);
+        const isVisible = (saved !== '0'); // по умолчанию включено
+        chk.checked = isVisible;
+        applySingleChartVisibility(targetId, isVisible);
+    });
+});
+
+function getMetricsParts(rawVal, opts, isDiff = false) {
+    const adcScale = parseFloat(opts.adcScale) || 0;
+    const slope    = parseFloat(opts.slope)    || 0;
+    const offset   = parseFloat(opts.offset)   || 0;
+    const zeroVolt = parseFloat(opts.zeroVolt) || 0;
+    const unit     = opts.unit || 'Pa';
+
+    const intVal = Math.round(rawVal);
+    const hexStr = (intVal < 0 ? '-' : '') + Math.abs(intVal).toString(16).toUpperCase().padStart(6, '0');
+    const volts  = rawVal * adcScale;
+    const voltStr = volts.toFixed(6) + ' V';
+
+    const phys = isDiff
+        ? (volts * slope)
+        : ((volts - zeroVolt) * slope + offset);
+    const physStr = `${phys.toFixed(0)} ${unit}`;
+
+    return { hexStr, voltStr, physStr };
+}
+
+function formatAlignedPair(maxParts, minParts) {
+    const hexW  = Math.max(maxParts.hexStr.length,  minParts.hexStr.length);
+    const voltW = Math.max(maxParts.voltStr.length, minParts.voltStr.length);
+    const physW = Math.max(maxParts.physStr.length, minParts.physStr.length);
+
+    const maxText = `${maxParts.hexStr.padStart(hexW, ' ')} | ${maxParts.voltStr.padStart(voltW, ' ')} | ${maxParts.physStr.padStart(physW, ' ')}`;
+    const minText = `${minParts.hexStr.padStart(hexW, ' ')} | ${minParts.voltStr.padStart(voltW, ' ')} | ${minParts.physStr.padStart(physW, ' ')}`;
+
+    return { maxText, minText };
+}
+
+function drawChart(canvasId, data, title = '', color = '#007bff', opts = {}) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !Array.isArray(data) || data.length === 0) return;
+
+    lastChartData[canvasId] = { data, title, color, opts };
+
+    const adcScale = parseFloat(opts.adcScale) || 0;
+    const chk = document.getElementById('chk_chart_zero');
+    const fromZero = chk ? chk.checked : (localStorage.getItem(CHART_ZERO_STORAGE_KEY) === '1');
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(rect.width);
+    const h = Math.round(rect.height);
+    if (w === 0 || h === 0) return;
+
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const padLeft   = 74;
+    const padRight  = 12;
+    const padTop    = 40;
+    const padBottom = 24;
+
+    const plotW = w - padLeft - padRight;
+    const plotH = h - padTop - padBottom;
+    if (plotW <= 0 || plotH <= 0) return;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Экстремумы и размах
+    const dataMin = Math.min(...data);
+    const dataMax = Math.max(...data);
+    const peakToPeak = dataMax - dataMin;
+
+    let min = fromZero ? Math.min(0, dataMin) : dataMin;
+    let max = fromZero ? Math.max(0, dataMax) : dataMax;
+
+    if (max === min) {
+        max += 1;
+        min = fromZero ? 0 : min - 1;
+    } else {
+        // Добавляем 6% запаса, чтобы линия сигнала не прилипала к верхней/нижней рамке сетки
+        const margin = (max - min) * 0.06;
+        if (fromZero) {
+            if (dataMax >= 0) max += margin;
+            if (dataMin < 0)  min -= margin;
+        } else {
+            max += margin;
+            min -= margin;
+        }
+    }
+
+    const stepX = plotW / (data.length - 1);
+    const scaleY = plotH / (max - min);
+
+    // 1. Горизонтальная сетка и деления оси Y (6 знаков в Вольтах)
+    const yTicks = 4;
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i <= yTicks; i++) {
+        const frac = i / yTicks;
+        const y = padTop + plotH * (1 - frac);
+        const rawVal = min + (max - min) * frac;
+        const voltVal = rawVal * adcScale;
+
+        ctx.strokeStyle = (i === 0) ? '#999' : '#eee';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#555';
+        ctx.fillText(voltVal.toFixed(6) + 'V', padLeft - 6, y);
+    }
+
+    // 2. Вертикальная сетка и деления оси X (отсчёты)
+    const xTicks = 5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    for (let i = 0; i <= xTicks; i++) {
+        const idx = Math.round((data.length - 1) * (i / xTicks));
+        const x = padLeft + idx * stepX;
+
+        ctx.strokeStyle = (i === 0) ? '#999' : '#eee';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, padTop);
+        ctx.lineTo(x, padTop + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#555';
+        ctx.fillText(String(idx), x, padTop + plotH + 5);
+    }
+
+    // Нулевая пунктирная линия в режиме Full scale
+    if (fromZero && min < 0 && max > 0) {
+        const zeroY = padTop + plotH - (0 - min) * scaleY;
+        ctx.strokeStyle = '#bbb';
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, zeroY);
+        ctx.lineTo(w - padRight, zeroY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // 3. Линия сигнала
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padLeft, padTop, plotW, plotH);
+    ctx.clip();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+        const x = padLeft + i * stepX;
+        const y = padTop + plotH - (data[i] - min) * scaleY;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Компактная шапка с табличным выравниванием Max и Min:
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(title, padLeft, 16);
+
+    const ppParts  = getMetricsParts(peakToPeak, opts, true);
+    const maxParts = getMetricsParts(dataMax, opts, false);
+    const minParts = getMetricsParts(dataMin, opts, false);
+
+    const ppText = `${ppParts.hexStr} | ${ppParts.voltStr} | ${ppParts.physStr}`;
+    const { maxText, minText } = formatAlignedPair(maxParts, minParts);
+
+    ctx.fillStyle = '#444';
+    ctx.font = '11px monospace';
+
+    // Строка 1 справа: Max
+    ctx.textAlign = 'right';
+    ctx.fillText(`Max: [${maxText}]`, w - padRight, 16);
+
+    // Строка 2 слева: P-P
+    ctx.textAlign = 'left';
+    ctx.fillText(`P-P: [${ppText}]`, padLeft, 32);
+
+    // Строка 2 справа: Min (ровно под Max)
+    ctx.textAlign = 'right';
+    ctx.fillText(`Min: [${minText}]`, w - padRight, 32);
+    ctx.textAlign = 'left';
+}
+
+function clear_telemetry_fields()
+{
+    // ATLAS
+    document.getElementById('fld_appuptime').innerHTML = "-";
+    document.getElementById('fld_enc1'     ).innerHTML = "-";
+    document.getElementById('fld_enc2'     ).innerHTML = "-";
+    document.getElementById('fld_ch1avrgv' ).innerHTML = "-";
+    document.getElementById('fld_ch2avrgv' ).innerHTML = "-";
+    document.getElementById('fld_ch3avrgv' ).innerHTML = "-";
+    document.getElementById('fld_ch4avrgv' ).innerHTML = "-";
+    document.getElementById('fld_sentok'   ).innerHTML = "-";
+    document.getElementById('fld_senterr'  ).innerHTML = "-";
+    document.getElementById('fld_witsok'   ).innerHTML = "-";
+    document.getElementById('fld_witserr'  ).innerHTML = "-";
+    document.getElementById('fld_dptdelay' ).innerHTML = "-";
+    document.getElementById('fld_swapch12' ).innerHTML = "-";
+
+    // SARA2
+    document.getElementById('fld_sara2_appuptime').innerHTML = "-";
+    document.getElementById('fld_sara2_ch1').innerHTML = "-";
+    document.getElementById('fld_sara2_ch2').innerHTML = "-";
+    document.getElementById('fld_sara2_ch3').innerHTML = "-";
+    document.getElementById('fld_sara2_bpos').innerHTML = "-";
+    document.getElementById('fld_sara2_enc1').innerHTML = "-";
+    document.getElementById('fld_sara2_enc2').innerHTML = "-";
+
+    // SIU
+    document.getElementById('fld_siu_appuptime').innerHTML = "-";
+    document.getElementById('fld_siu_ch1').innerHTML = "-";
+    document.getElementById('fld_siu_ch2').innerHTML = "-";
+    document.getElementById('fld_siu_ch3').innerHTML = "-";
+    document.getElementById('fld_siu_bpos').innerHTML = "-";
+    document.getElementById('fld_siu_enc1').innerHTML = "-";
+    document.getElementById('fld_siu_enc2').innerHTML = "-";
+
+}
+
+function telemetry_atlas(data)
+{
+    document.getElementById('fld_appuptime').innerHTML = data.appuptime ? data.appuptime : "-";
+    document.getElementById('fld_enc1').innerHTML = data.enc1 ? data.enc1 : "-";
+    document.getElementById('fld_enc2').innerHTML = data.enc2 ? data.enc2 : "-";
+
+    str1 = ["-", "-", "-", "-"];
+    str2 = ["-", "-", "-", "-"];
+    str3 = ["-", "-", "-", "-"];
+
+    str1[0] = data.ch1avrg  ? data.ch1avrg  : "-";
+    str2[0] = data.ch1avrgv ? data.ch1avrgv : "-";
+    str3[0] = data.ch1avrgp ? data.ch1avrgp : "-";
+
+    str1[1] = data.ch2avrg  ? data.ch2avrg  : "-";
+    str2[1] = data.ch2avrgv ? data.ch2avrgv : "-";
+    str3[1] = data.ch2avrgp ? data.ch2avrgp : "-";
+
+    str1[2] = data.ch3avrg  ? data.ch3avrg  : "-";
+    str2[2] = data.ch3avrgv ? data.ch3avrgv : "-";
+    str3[2] = data.ch3avrgp ? data.ch3avrgp : "-";
+
+    str1[3] = data.ch4avrg  ? data.ch4avrg  : "-";
+    str2[3] = data.ch4avrgv ? data.ch4avrgv : "-";
+    str3[3] = data.ch4avrgp ? data.ch4avrgp : "-";
+
+    const ln1 = Math.max(...str1.map(str => str.length)); 
+
+    str1 = str1.map(str => {
+      return str.padStart(ln1, '\u00A0');
+    });
+
+    const ln2 = Math.max(...str2.map(str => str.length)); 
+    str2 = str2.map(str => {
+      return str.padStart(ln2, '\u00A0');
+    });
+
+    const ln3 = Math.max(...str3.map(str => str.length)); 
+    str3 = str3.map(str => {
+      return str.padStart(ln3, '\u00A0');
+    });
+
+    document.getElementById('fld_ch1avrgv' ).innerHTML = str1[0] + " &nbsp; " + str2[0] + "&nbsp; " + str3[0];
+    document.getElementById('fld_ch2avrgv' ).innerHTML = str1[1] + " &nbsp; " + str2[1] + "&nbsp; " + str3[1];
+    document.getElementById('fld_ch3avrgv' ).innerHTML = str1[2] + " &nbsp; " + str2[2] + "&nbsp; " + str3[2];
+    document.getElementById('fld_ch4avrgv' ).innerHTML = str1[3] + " &nbsp; " + str2[3] + "&nbsp; " + str3[3];
+
+    document.getElementById('fld_sentok'  ).innerHTML = data.sentok   ? data.sentok   : "-";
+    document.getElementById('fld_senterr' ).innerHTML = data.senterr  ? data.senterr  : "-";
+    document.getElementById('fld_witsok'  ).innerHTML = data.witsok   ? data.witsok   : "-";
+    document.getElementById('fld_witserr' ).innerHTML = data.witserr  ? data.witserr  : "-";
+    document.getElementById('fld_dptdelay').innerHTML = data.dptdelay ? data.dptdelay : "-";
+    document.getElementById('fld_swapch12').innerHTML = data.swapch12 ? data.swapch12 : "-";
+
+    // console.log(JSON.stringify(data));
+
+    for (let i = 1; i <= 3; i++) {
+        const raw = data['sendstatus' + i] ? data['sendstatus' + i].replace(/[\r\n]+/g, '') : '';
+
+        if (raw) {
+            const arr = raw.split(';');
+
+            const fill_field_func = (id, value, isError) => {
+                const field = document.getElementById(id);
+                if (field) {
+                    field.innerHTML = value.trim();
+                    field.style.color = isError ? '#d32f2f' : '#888888';
+                }
+            };
+
+            const parse_error_func = (ipaddr, port_idx, msg_idx) => {
+                const port = arr[port_idx] ? arr[port_idx].trim() : '';
+                const msg  = arr[msg_idx]  ? arr[msg_idx].trim()  : '';
+
+                if (!msg) {
+                    if (ipaddr && port && port != 0) {
+                        return { text: `${port}:ok`, isError: false };
+                    }
+                    return { text: '', isError: false };
+                }
+
+                if (portport != 0) {
+                    return { text: `${port}:${msg}`, isError: true };
+                }
+                return { text: msg, isError: true };
+            };
+
+            const ip_addr = arr[0] || '';
+            const field = document.getElementById(`fld_addr${i}`);
+            if (field) {
+                field.innerHTML = ip_addr.trim();
+                field.style.color = '';
+            }
+
+            const err1 = parse_error_func(ip_addr, 1, 2);
+            fill_field_func(`fld_err${i}1`, err1.text, err1.isError);
+
+            const err2 = parse_error_func(ip_addr, 3, 4);
+            fill_field_func(`fld_err${i}2`, err2.text, err2.isError);
+        }
+    }
+}
+
+function telemetry_sara2(data)
+{
+    if (!data || typeof data !== 'object') {
+        console.warn('[telemetry_sara2] Invalid or empty data:', data);
+        return;
+    }
+
+    const padColumn = (arr) => {
+        const safeArr = arr.map(v => String(v ?? '-'));
+        return safeArr;
+        //const maxLen = Math.max(...safeArr.map(s => s.length));
+        //return safeArr.map(s => s.padStart(maxLen, '\u00A0'));
+    };
+
+    let col1 = padColumn([data.ch1_avg,      data.ch2_avg,      data.ch3_avg]);
+    let col2 = padColumn([data.ch1_avg_v,    data.ch2_avg_v,    data.ch3_avg_v]);
+    let col3 = padColumn([data.ch1_phys_avg, data.ch2_phys_avg, data.ch3_phys_avg]);
+
+    document.getElementById('fld_sara2_ch1').innerHTML = 
+        col1[0] + "&nbsp;" + 
+        col2[0] + (data.ch1_avg_v_u ?? ' ') + "&nbsp;" + 
+        col3[0] + (data.ch1_phys_avg_u ?? ' ');
+
+    document.getElementById('fld_sara2_ch2').innerHTML = 
+        col1[1] + "&nbsp;" + 
+        col2[1] + (data.ch2_avg_v_u ?? ' ') + "&nbsp;" + 
+        col3[1] + (data.ch2_phys_avg_u ?? ' ');
+ 
+    document.getElementById('fld_sara2_ch3').innerHTML = 
+        col1[2] + "&nbsp;" + 
+        col2[2] + (data.ch3_avg_v_u ?? ' ') + "&nbsp;" + 
+        col3[2] + (data.ch3_phys_avg_u ?? ' ');
+
+    document.getElementById('fld_sara2_bpos').innerHTML = (data.bpos ?? '-') + (data.bpos_u ?? ' ');
+    document.getElementById('fld_sara2_enc1').innerHTML = (data.enc1 ?? '-');
+    document.getElementById('fld_sara2_enc2').innerHTML = (data.enc2 ?? '-');
+    document.getElementById('fld_sara2_appuptime').innerHTML = data.appuptime ? data.appuptime : "-";
+
+    const adcScale = parseFloat(data.adc_scale) || 0;
+    
+    if (Array.isArray(data.ch1)) {
+        drawChart('sara2_chart1', data.ch1, 'Давление №1 (PS1)', '#007bff', {
+            adcScale,
+            slope:    data.ch1_slope,
+            offset:   data.ch1_offset,
+            zeroVolt: data.ch1_zero_volt,
+            unit:     data.ch1_phys_avg_u || 'Pa'
+        });
+    }
+    
+    if (Array.isArray(data.ch2)) {
+        drawChart('sara2_chart2', data.ch2, 'Давление №1 (PS2)', '#28a745', {
+            adcScale,
+            slope:    data.ch2_slope,
+            offset:   data.ch2_offset,
+            zeroVolt: data.ch2_zero_volt,
+            unit:     data.ch2_phys_avg_u || 'Pa'
+        });
+    }
+
+    if (Array.isArray(data.ch3)) {
+        drawChart('sara2_chart3', data.ch3, 'Вес (HKLD)', '#28a745', {
+            adcScale,
+            slope:    data.ch3_slope,
+            offset:   data.ch3_offset,
+            zeroVolt: data.ch3_zero_volt,
+            unit:     data.ch3_phys_avg_u || 'N'
+        });
+    }
+}
+    
 function loadTelemetry()
 {
     fetch('?api_get_telemetry')
-        .then(response => {
+        .then(async response => {
             if (!response.ok) {
                 throw new Error("Системная ошибка\n\nServer error: " + response.status);
             }
-            return response.json();
+            const text = await response.text();
+            if (!text || text.trim() === '') {
+                return null; // Сервис перезапускается, тело пустое — пропускаем тик
+            }
+            return JSON.parse(text);
         })
         .then(data => {
-            message_close();
-            document.getElementById('fld_appuptime').innerHTML = data.appuptime ? data.appuptime : "-";
-            document.getElementById('fld_enc1').innerHTML = data.enc1 ? data.enc1 : "-";
-            document.getElementById('fld_enc2').innerHTML = data.enc2 ? data.enc2 : "-";
-
-            str1 = ["-", "-", "-", "-"];
-            str2 = ["-", "-", "-", "-"];
-            str3 = ["-", "-", "-", "-"];
-
-            str1[0] = data.ch1avrg  ? data.ch1avrg  : "-";
-            str2[0] = data.ch1avrgv ? data.ch1avrgv : "-";
-            str3[0] = data.ch1avrgp ? data.ch1avrgp : "-";
-
-            str1[1] = data.ch2avrg  ? data.ch2avrg  : "-";
-            str2[1] = data.ch2avrgv ? data.ch2avrgv : "-";
-            str3[1] = data.ch2avrgp ? data.ch2avrgp : "-";
-
-            str1[2] = data.ch3avrg  ? data.ch3avrg  : "-";
-            str2[2] = data.ch3avrgv ? data.ch3avrgv : "-";
-            str3[2] = data.ch3avrgp ? data.ch3avrgp : "-";
-
-            str1[3] = data.ch4avrg  ? data.ch4avrg  : "-";
-            str2[3] = data.ch4avrgv ? data.ch4avrgv : "-";
-            str3[3] = data.ch4avrgp ? data.ch4avrgp : "-";
-
-            const ln1 = Math.max(...str1.map(str => str.length)); 
-
-            str1 = str1.map(str => {
-              return str.padStart(ln1, '\u00A0');
-            });
-
-            const ln2 = Math.max(...str2.map(str => str.length)); 
-            str2 = str2.map(str => {
-              return str.padStart(ln2, '\u00A0');
-            });
-
-            const ln3 = Math.max(...str3.map(str => str.length)); 
-            str3 = str3.map(str => {
-              return str.padStart(ln3, '\u00A0');
-            });
-
-            document.getElementById('fld_ch1avrgv' ).innerHTML = str1[0] + " &nbsp; " + str2[0] + "&nbsp; " + str3[0];
-            document.getElementById('fld_ch2avrgv' ).innerHTML = str1[1] + " &nbsp; " + str2[1] + "&nbsp; " + str3[1];
-            document.getElementById('fld_ch3avrgv' ).innerHTML = str1[2] + " &nbsp; " + str2[2] + "&nbsp; " + str3[2];
-            document.getElementById('fld_ch4avrgv' ).innerHTML = str1[3] + " &nbsp; " + str2[3] + "&nbsp; " + str3[3];
-
-            document.getElementById('fld_sentok'  ).innerHTML = data.sentok   ? data.sentok   : "-";
-            document.getElementById('fld_senterr' ).innerHTML = data.senterr  ? data.senterr  : "-";
-            document.getElementById('fld_witsok'  ).innerHTML = data.witsok   ? data.witsok   : "-";
-            document.getElementById('fld_witserr' ).innerHTML = data.witserr  ? data.witserr  : "-";
-            document.getElementById('fld_dptdelay').innerHTML = data.dptdelay ? data.dptdelay : "-";
-            document.getElementById('fld_swapch12').innerHTML = data.swapch12 ? data.swapch12 : "-";
-
-            // console.log(JSON.stringify(data));
-
-            for (let i = 1; i <= 3; i++) {
-                const raw = data['sendstatus' + i] ? data['sendstatus' + i].replace(/[\r\n]+/g, '') : '';
-
-                if (raw) {
-                    const arr = raw.split(';');
-
-                    const fill_field_func = (id, value, isError) => {
-                        const field = document.getElementById(id);
-                        if (field) {
-                            field.innerHTML = value.trim();
-                            field.style.color = isError ? '#d32f2f' : '#888888';
-                        }
-                    };
-
-                    const parse_error_func = (ipaddr, port_idx, msg_idx) => {
-                        const port = arr[port_idx] ? arr[port_idx].trim() : '';
-                        const msg  = arr[msg_idx]  ? arr[msg_idx].trim()  : '';
-
-                        if (!msg) {
-                            if (ipaddr && port && port != 0) {
-                                return { text: `${port}:ok`, isError: false };
-                            }
-                            return { text: '', isError: false };
-                        }
-
-                        if (portport != 0) {
-                            return { text: `${port}:${msg}`, isError: true };
-                        }
-                        return { text: msg, isError: true };
-                    };
-
-                    const ip_addr = arr[0] || '';
-                    const field = document.getElementById(`fld_addr${i}`);
-                    if (field) {
-                        field.innerHTML = ip_addr.trim();
-                        field.style.color = '';
-                    }
-
-                    const err1 = parse_error_func(ip_addr, 1, 2);
-                    fill_field_func(`fld_err${i}1`, err1.text, err1.isError);
-
-                    const err2 = parse_error_func(ip_addr, 3, 4);
-                    fill_field_func(`fld_err${i}2`, err2.text, err2.isError);
-                }
+            if (!data || typeof data !== 'object') {
+                clear_telemetry_fields();
+                return;
             }
 
+            message_close();
+
+            if (data.mode === 'ATLAS') {
+                telemetry_atlas(data)
+            } else if (data.mode === 'SARA2') {
+                telemetry_sara2(data)
+            } else if (data.mode === 'SIU') {
+                telemetry_atlas(data)
+            }
         })
         .catch(err => {
-            document.getElementById('fld_appuptime').innerHTML = "-";
-            document.getElementById('fld_enc1'     ).innerHTML = "-";
-            document.getElementById('fld_enc2'     ).innerHTML = "-";
-            document.getElementById('fld_ch1avrgv' ).innerHTML = "-";
-            document.getElementById('fld_ch2avrgv' ).innerHTML = "-";
-            document.getElementById('fld_ch3avrgv' ).innerHTML = "-";
-            document.getElementById('fld_ch4avrgv' ).innerHTML = "-";
-            document.getElementById('fld_sentok'   ).innerHTML = "-";
-            document.getElementById('fld_senterr'  ).innerHTML = "-";
-            document.getElementById('fld_witsok'   ).innerHTML = "-";
-            document.getElementById('fld_witserr'  ).innerHTML = "-";
-            document.getElementById('fld_dptdelay' ).innerHTML = "-";
-            document.getElementById('fld_swapch12' ).innerHTML = "-";
+            clear_telemetry_fields();
             message_no_answer(err);
-        })
+        });
 }
+
 
 function loadProtocol()
 {
@@ -815,7 +1200,7 @@ function saveSara2Config(event)
 }
 
 
-function loadAPSConfig()
+function loadSIUConfig()
 {
     fetch('?api_get_aps_config')
         .then(response => response.text())
@@ -1326,15 +1711,29 @@ async function uploadFile(input)
 
 function message_close()
 {
-    const container = document.getElementById('message-container');
-    if (!container) return;
-    container.innerHTML = '';
+    container = document.getElementById('message-container-center');
+    if (container) {
+        container.innerHTML = '';
+    }
+    container = document.getElementById('message-container-right-top');
+    if (container) {
+        container.innerHTML = '';
+    }
 }
 
-
-function message(text, type = 'info', timeout = 5000, style = '')
+function message_action(text, type = 'info', timeout = 5000, style = '')
 {
-    const container = document.getElementById('message-container');
+    message(text, type, 10000, style, 'center');
+}
+
+function message(text, type = 'info', timeout = 5000, style = '', position = 'right-top')
+{
+    let container;
+    if (position === 'center') {
+        container = document.getElementById('message-container-center');
+    } else {
+        container = document.getElementById('message-container-right-top');
+    }
     if (!container) return;
 
     container.innerHTML = '';
@@ -1385,7 +1784,7 @@ function loadBBIMode()
             switch (name) {
                 case 'ATLAS':
                 case 'SARA2':
-                case 'APS':
+                case 'SIU':
                     el.value = name;
                     break;
                 default:
@@ -1464,16 +1863,16 @@ window.onload = function()
 
     document.getElementById('menu_atlascfg').style.display = 'none';
     document.getElementById('menu_sara2cfg').style.display = 'none';
-    document.getElementById('menu_apscfg'  ).style.display = 'none';
+    document.getElementById('menu_siucfg'  ).style.display = 'none';
     document.getElementById('menu_witscfg' ).style.display = 'none';
 
-    if (MODE == 'ATLAS') {
+    if (MODE === 'ATLAS') {
         document.getElementById('menu_atlascfg').style.display = 'block';
         document.getElementById('menu_witscfg').style.display  = 'block';
-    } else if (MODE == 'SARA2') {
+    } else if (MODE === 'SARA2') {
         document.getElementById('menu_sara2cfg').style.display = 'block';
-    } else if (MODE == 'APS') {
-        document.getElementById('menu_apscfg').style.display = 'block';
+    } else if (MODE === 'SIU') {
+        document.getElementById('menu_siucfg').style.display = 'block';
     }
 
     updateBrowserClock();
